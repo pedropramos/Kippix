@@ -56,9 +56,10 @@
         <Setter Property="BorderBrush">
             <Setter.Value>
                 <LinearGradientBrush>
-                    <GradientStop Color="{DynamicResource KX_ThemeBrush26}" Offset="0" />
-                    <GradientStop Color="{DynamicResource KX_ThemeBrush}" Offset="0.5" />
-                    <GradientStop Color="{DynamicResource KX_ThemeDarkBrush}" Offset="1" />
+                    <!-- Color resources (the brushes can't go in a GradientStop): these follow the theme colour -->
+                    <GradientStop Color="{DynamicResource KX_ThemeColor33}" Offset="0" />
+                    <GradientStop Color="{DynamicResource KX_ThemeColor}" Offset="0.5" />
+                    <GradientStop Color="{DynamicResource KX_ThemeColor}" Offset="1" />
                     <LinearGradientBrush.RelativeTransform>
                         <RotateTransform CenterX="0.5" CenterY="0.5" Angle="45" />
                     </LinearGradientBrush.RelativeTransform>
