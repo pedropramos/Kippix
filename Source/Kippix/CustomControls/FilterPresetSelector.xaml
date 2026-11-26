@@ -3,7 +3,9 @@
 
     <!-- ============================================================
          The filter presets strip along the bottom edge of the home
-         screen (Views/Main.xaml, KX_FilterBar), Solaris-style.
+         screen (Views/Main.xaml, KX_FilterBar), with the look and feel of
+         Solaris (github.com/And360red/Solaris, MIT) - its sizes, opacities
+         and states, with Kippix's own brushes for the colour.
 
          Playnite's own FilterPresetSelector control fills the list itself: one
          CheckBoxEx per saved filter preset, its style looked up by the name
@@ -12,17 +14,80 @@
          that's clicked or pressed with A is applied by Playnite.
 
          Each preset shows its icon from Images/FilterIcons/&lt;preset name&gt;.png
-         (the Solaris pack; a preset the theme has no icon for shows the funnel
-         and its name instead). Icons sit dim until they have the highlight,
-         the mouse, or are the chosen preset.
+         (the Solaris pack); a preset the theme has no icon for shows its name
+         as text. Everything sits at half opacity until it has the highlight,
+         the mouse, or is the chosen preset.
          ============================================================ -->
 
-    <!-- One preset pill -->
+    <!-- Solaris's focus fill (its Gradient05Brush): flat 5% white, fading away to the right -->
+    <LinearGradientBrush x:Key="KX_FilterFocusFillBrush">
+        <GradientStop Color="#0DF2F2F2" Offset="0.5" />
+        <GradientStop Color="#00F2F2F2" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Solaris's flash (its ButtonFlashStyle): a 5% white fill that fades out once, on gaining the highlight or the mouse -->
+    <Style x:Key="KX_FilterFlash" TargetType="Border">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="Background" Value="#0DF2F2F2" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Visibility, RelativeSource={RelativeSource Self}}" Value="Visible">
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard x:Name="KX_FilterFlashAnim">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.3" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <RemoveStoryboard BeginStoryboardName="KX_FilterFlashAnim" />
+                </DataTrigger.ExitActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Solaris's focus border (its ButtonBorderStyle): a 2 px border in the theme colour, turned 45 degrees,
+         sweeping round while the highlight is on it -->
+    <Style x:Key="KX_FilterFocusBorder" TargetType="Border">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush">
+            <Setter.Value>
+                <LinearGradientBrush>
+                    <GradientStop Color="{DynamicResource KX_ThemeBrush26}" Offset="0" />
+                    <GradientStop Color="{DynamicResource KX_ThemeBrush}" Offset="0.5" />
+                    <GradientStop Color="{DynamicResource KX_ThemeDarkBrush}" Offset="1" />
+                    <LinearGradientBrush.RelativeTransform>
+                        <RotateTransform CenterX="0.5" CenterY="0.5" Angle="45" />
+                    </LinearGradientBrush.RelativeTransform>
+                </LinearGradientBrush>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Visibility, RelativeSource={RelativeSource Self}}" Value="Visible">
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard x:Name="KX_FilterFocusBorderAnim">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.2" />
+                            <DoubleAnimation Storyboard.TargetProperty="(Border.BorderBrush).(Brush.RelativeTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:4" RepeatBehavior="Forever" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <RemoveStoryboard BeginStoryboardName="KX_FilterFocusBorderAnim" />
+                </DataTrigger.ExitActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- One preset cell (Solaris's ItemFilterQuickPreset: 50 tall, its icon 30 inside) -->
     <Style x:Key="ItemFilterQuickPreset" TargetType="CheckBoxEx">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Setter Property="Foreground" Value="{DynamicResource KX_TextBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
@@ -34,64 +99,85 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBoxEx">
-                    <Grid>
-                        <!-- the highlight's fill, following the pill's shape -->
-                        <Border x:Name="FocusFill" CornerRadius="27" Margin="4,6" Background="Transparent" />
-                        <!-- the preset: its icon, or the funnel and its name -->
-                        <Grid x:Name="Content" Margin="24,9" Opacity="0.55" VerticalAlignment="Center">
-                            <Grid MaxWidth="300" MaxHeight="54">
-                                <Image x:Name="PresetIcon" Source="{ThemeFileBinding Name, PathFormat='Images/FilterIcons/{0}.png'}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" VerticalAlignment="Center" />
-                            </Grid>
-                            <!-- no icon for this preset's name: the funnel and the name instead (ThemeFileBinding leaves the
-                                 source empty when the theme hasn't got a file called after the preset) -->
-                            <Border x:Name="PresetPill" CornerRadius="27" Background="#1AFFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1.5" Padding="18,0" VerticalAlignment="Center" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource KX_IconFilter}" Style="{StaticResource KX_IconPath}" Width="20" Height="20" />
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource KX_TextSub}" FontSize="{DynamicResource KX_FontChip}" MaxWidth="220" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
+                    <Grid Height="50" Margin="5,0">
+                        <!-- the fill behind the preset when it has the highlight or the mouse -->
+                        <Border x:Name="ButtonFocus" CornerRadius="8" Margin="5" Background="{StaticResource KX_FilterFocusFillBrush}" Visibility="Collapsed" />
+                        <!-- the preset's icon -->
+                        <Grid x:Name="FilterIcon" RenderTransformOrigin="0.5,0.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,10" Opacity="0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform ScaleX="1" ScaleY="1" />
+                            </Grid.RenderTransform>
+                            <Image x:Name="Filter" Source="{ThemeFileBinding Name, PathFormat='Images/FilterIcons/{0}.png'}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" />
                         </Grid>
-                        <!-- the chosen preset: a small bar in the accent colour under it -->
-                        <Border x:Name="CheckedBar" Width="34" Height="3.5" CornerRadius="2" Background="{DynamicResource KX_AccentBrush}" Opacity="0" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                        <!-- no icon for this preset's name: the name as text (ThemeFileBinding leaves the source
+                             empty when the theme hasn't got a file called after the preset) -->
+                        <TextBlock x:Name="Text" Text="{Binding Name}" Style="{StaticResource KX_Text}" FontSize="20" TextAlignment="Center"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,10" Opacity="0.5" Visibility="Collapsed" />
+                        <!-- the highlight: the sweeping border, and the flash under it -->
+                        <Border x:Name="ButtonBorder" Style="{StaticResource KX_FilterFocusBorder}" Visibility="Collapsed" />
+                        <Border x:Name="ButtonFlash" Style="{StaticResource KX_FilterFlash}" Visibility="Collapsed" />
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <!-- no icon: the funnel and the name -->
-                        <DataTrigger Binding="{Binding Source, ElementName=PresetIcon}" Value="{x:Null}">
-                            <Setter Property="Visibility" Value="Visible" TargetName="PresetPill" />
+                        <!-- no icon: the name as text -->
+                        <DataTrigger Binding="{Binding Source, ElementName=Filter}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" TargetName="FilterIcon" />
+                            <Setter Property="Visibility" Value="Visible" TargetName="Text" />
                         </DataTrigger>
 
-                        <!-- the highlight: the fill, the whole preset, and a small zoom (KX_PillButton's pattern) -->
+                        <!-- the highlight: everything on, the fill, the border and the flash, and a small zoom
+                             (Solaris's: 1.05, easing out, quicker in than out) -->
                         <Trigger Property="IsFocused" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource KX_FocusFillBrush}" TargetName="FocusFill" />
-                            <Setter Property="Opacity" Value="1" TargetName="Content" />
+                            <Setter Property="Opacity" Value="1" TargetName="Text" />
+                            <Setter Property="Opacity" Value="1" TargetName="FilterIcon" />
+                            <Setter Property="Visibility" Value="Visible" TargetName="ButtonFocus" />
+                            <Setter Property="Visibility" Value="Visible" TargetName="ButtonBorder" />
+                            <Setter Property="Visibility" Value="Visible" TargetName="ButtonFlash" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.06" Duration="0:0:0.16" />
-                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.06" Duration="0:0:0.16" />
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" From="1" To="1.05" Duration="0:0:0.2">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" From="1" To="1.05" Duration="0:0:0.2">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
                             <Trigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.2" />
-                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.2" />
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" From="1.05" To="1" Duration="0:0:0.3">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" From="1.05" To="1" Duration="0:0:0.3">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
                         </Trigger>
 
-                        <!-- the mouse, without the highlight -->
+                        <!-- the mouse, without the highlight: the fill and the flash only -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource KX_FocusFillBrush}" TargetName="FocusFill" />
-                            <Setter Property="Opacity" Value="1" TargetName="Content" />
+                            <Setter Property="Opacity" Value="1" TargetName="Text" />
+                            <Setter Property="Opacity" Value="1" TargetName="FilterIcon" />
+                            <Setter Property="Visibility" Value="Visible" TargetName="ButtonFocus" />
+                            <Setter Property="Visibility" Value="Visible" TargetName="ButtonFlash" />
                         </Trigger>
 
                         <!-- the chosen preset shows its whole self -->
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Opacity" Value="1" TargetName="Content" />
-                            <Setter Property="Opacity" Value="1" TargetName="CheckedBar" />
+                            <Setter Property="Opacity" Value="1" TargetName="Text" />
+                            <Setter Property="Opacity" Value="1" TargetName="FilterIcon" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

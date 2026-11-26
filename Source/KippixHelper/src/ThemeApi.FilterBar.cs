@@ -30,6 +30,10 @@ namespace KippixHelper
         /// <summary>The strip shows on the home screen: not while a folder has the games (they're its own), and not over the library view.</summary>
         public bool FilterBarShown { get { return settings.ShowFilterBar && !FolderMode && !FolderInside && !LibraryOpen; } }
 
+        /// <summary>(60 px) The room the strip takes at the bottom edge, for the geometry: the games sit clear of it while it can show
+        /// on this screen. A stable take (not FilterBarShown): the library view's coming and going doesn't move the cards.</summary>
+        private double FilterBarRoom { get { return settings.ShowFilterBar && !FolderMode && !FolderInside ? 60 : 0; } }
+
         // ---------------- getting there, and away ----------------
 
         /// <summary>Playnite's FilterPresetSelector control (the theme names it PART_FilterPresetSelector), when it's in the window.</summary>
