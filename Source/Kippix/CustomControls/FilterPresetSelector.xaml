@@ -1,0 +1,127 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ============================================================
+         The filter presets strip along the bottom edge of the home
+         screen (Views/Main.xaml, KX_FilterBar), Solaris-style.
+
+         Playnite's own FilterPresetSelector control fills the list itself: one
+         CheckBoxEx per saved filter preset, its style looked up by the name
+         ItemFilterQuickPreset and its host by the name PART_ItemsFilterPresets
+         (both names are Playnite's contract and must stay), and the preset
+         that's clicked or pressed with A is applied by Playnite.
+
+         Each preset shows its icon from Images/FilterIcons/&lt;preset name&gt;.png
+         (the Solaris pack; a preset the theme has no icon for shows the funnel
+         and its name instead). Icons sit dim until they have the highlight,
+         the mouse, or are the chosen preset.
+         ============================================================ -->
+
+    <!-- One preset pill -->
+    <Style x:Key="ItemFilterQuickPreset" TargetType="CheckBoxEx">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource KX_TextBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <ScaleTransform ScaleX="1" ScaleY="1" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBoxEx">
+                    <Grid>
+                        <!-- the highlight's fill, following the pill's shape -->
+                        <Border x:Name="FocusFill" CornerRadius="27" Margin="4,6" Background="Transparent" />
+                        <!-- the preset: its icon, or the funnel and its name -->
+                        <Grid x:Name="Content" Margin="24,9" Opacity="0.55" VerticalAlignment="Center">
+                            <Grid MaxWidth="300" MaxHeight="54">
+                                <Image x:Name="PresetIcon" Source="{ThemeFileBinding Name, PathFormat='Images/FilterIcons/{0}.png'}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" VerticalAlignment="Center" />
+                            </Grid>
+                            <!-- no icon for this preset's name: the funnel and the name instead (ThemeFileBinding leaves the
+                                 source empty when the theme hasn't got a file called after the preset) -->
+                            <Border x:Name="PresetPill" CornerRadius="27" Background="#1AFFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1.5" Padding="18,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource KX_IconFilter}" Style="{StaticResource KX_IconPath}" Width="20" Height="20" />
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource KX_TextSub}" FontSize="{DynamicResource KX_FontChip}" MaxWidth="220" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <!-- the chosen preset: a small bar in the accent colour under it -->
+                        <Border x:Name="CheckedBar" Width="34" Height="3.5" CornerRadius="2" Background="{DynamicResource KX_AccentBrush}" Opacity="0" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- no icon: the funnel and the name -->
+                        <DataTrigger Binding="{Binding Source, ElementName=PresetIcon}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Visible" TargetName="PresetPill" />
+                        </DataTrigger>
+
+                        <!-- the highlight: the fill, the whole preset, and a small zoom (KX_PillButton's pattern) -->
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource KX_FocusFillBrush}" TargetName="FocusFill" />
+                            <Setter Property="Opacity" Value="1" TargetName="Content" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.06" Duration="0:0:0.16" />
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.06" Duration="0:0:0.16" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.2" />
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.2" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+
+                        <!-- the mouse, without the highlight -->
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource KX_FocusFillBrush}" TargetName="FocusFill" />
+                            <Setter Property="Opacity" Value="1" TargetName="Content" />
+                        </Trigger>
+
+                        <!-- the chosen preset shows its whole self -->
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Opacity" Value="1" TargetName="Content" />
+                            <Setter Property="Opacity" Value="1" TargetName="CheckedBar" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The strip itself: Playnite's control fills the host with the presets -->
+    <Style TargetType="{x:Type FilterPresetSelector}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type FilterPresetSelector}">
+                    <ItemsControlEx x:Name="PART_ItemsFilterPresets" Focusable="False" KeyboardNavigation.DirectionalNavigation="Once" HorizontalLayout="True">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.Template>
+                            <ControlTemplate>
+                                <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" CanContentScroll="False">
+                                    <ItemsPresenter HorizontalAlignment="Center" />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                    </ItemsControlEx>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

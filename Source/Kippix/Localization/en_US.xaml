@@ -242,6 +242,8 @@
     <sys:String x:Key="LOC_KX_ShowTooltips">Show labels when you highlight an icon</sys:String>
     <sys:String x:Key="LOC_KX_ExitPlaynite">Exit Playnite</sys:String>
     <sys:String x:Key="LOC_KX_ShowFilterLabel">Show the current filter</sys:String>
+    <sys:String x:Key="LOC_KX_ShowFilterBar">Show the filter presets bar</sys:String>
+    <sys:String x:Key="LOC_KX_ShowFilterBarSub">Your saved filters along the bottom edge: pick one with A or a click. It fades in with the highlight, and Down from it goes on to the library view.</sys:String>
     <sys:String x:Key="LOC_KX_SoundEffects">Menu sounds</sys:String>
     <sys:String x:Key="LOC_KX_SoundStyle">Sound style</sys:String>
     <sys:String x:Key="LOC_KX_Volume">Volume</sys:String>
@@ -338,6 +340,7 @@
     <sys:String x:Key="LOC_KX_MeInfo">Game info</sys:String>
     <sys:String x:Key="LOC_KX_MeHints">Button hints</sys:String>
     <sys:String x:Key="LOC_KX_MeFilter">Filter name</sys:String>
+    <sys:String x:Key="LOC_KX_MeFilterBar">Filter presets bar</sys:String>
     <sys:String x:Key="LOC_KX_MeDetLogo">Logo</sys:String>
     <sys:String x:Key="LOC_KX_MeDetInfo">Info, buttons and description</sys:String>
     <sys:String x:Key="LOC_KX_MeDetMedia">Cover / trailer</sys:String>

@@ -134,7 +134,9 @@ your PC and only go to the service they're for. Details: [FAQ › Privacy](docs/
 
 Made by **Kipping0**. Kippix is a fan project and isn't affiliated with Playnite, Valve, Microsoft, Sony, Nintendo,
 Discord, NVIDIA or any store. Prices are from [IsThereAnyDeal](https://isthereanydeal.com); weather data by
-[Open-Meteo](https://open-meteo.com) (CC BY 4.0). Game names, art and trademarks belong to their owners.
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0). The filter preset icons come from
+[Solaris](https://github.com/And360red/Solaris) by Anderson Ferreira (MIT). Game names, art and trademarks belong to
+their owners.
 
 ## Disclosure
 

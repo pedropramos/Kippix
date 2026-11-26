@@ -1500,6 +1500,49 @@
                                     </Border>
                                 </Grid>
 
+                                <!-- ===================== FILTER PRESETS (Settings › Home settings › Logo, game info & button hints) =====================
+                                     Playnite's saved filters as a strip along the bottom edge, Solaris-style: one pill per preset
+                                     (CustomControls/FilterPresetSelector.xaml; Playnite's own FilterPresetSelector control fills it
+                                     and applies the preset that's picked), each with its icon from Images/FilterIcons. Away until
+                                     something is on it - Down at the bottom of the games puts the highlight there (ThemeApi.FilterBar.cs),
+                                     the mouse brings it back - and the helper hides it while a folder or the library view has the screen. -->
+                                <Border x:Name="KX_FilterBar" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Bottom" Height="92"
+                                        BorderBrush="{DynamicResource KX_HairlineBrush}" BorderThickness="0,1,0,0"
+                                        Visibility="{PluginSettings Plugin=Kippix, Path=FilterBarShown, FallbackValue=Collapsed}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Opacity" Value="0" />
+                                            <Style.Triggers>
+                                                <!-- away when nothing is on it; back with the highlight or the mouse.
+                                                     One trigger for it (fade out only when neither is on the strip), so the two never fight -->
+                                                <MultiTrigger>
+                                                    <MultiTrigger.Conditions>
+                                                        <Condition Property="IsKeyboardFocusWithin" Value="False" />
+                                                        <Condition Property="IsMouseOver" Value="False" />
+                                                    </MultiTrigger.Conditions>
+                                                    <MultiTrigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.35" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </MultiTrigger.EnterActions>
+                                                    <MultiTrigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.22" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </MultiTrigger.ExitActions>
+                                                </MultiTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid FocusManager.FocusedElement="{Binding ElementName=PART_FilterPresetSelector}">
+                                        <FilterPresetSelector x:Name="PART_FilterPresetSelector" />
+                                    </Grid>
+                                </Border>
+
                                 <TextBlock Grid.Row="1" Grid.RowSpan="2" FontSize="36" Text="{DynamicResource LOCNoGamesFound}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
@@ -3595,6 +3638,10 @@
                                                 <TextBlock Text="{DynamicResource LOC_KX_SecFilter}" Style="{StaticResource KX_SectionHeader}" />
                                                 <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=ShowFilterLabel, Mode=TwoWay}">
                                                     <StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconFilter}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" /><TextBlock Text="{DynamicResource LOC_KX_ShowFilterLabel}" Style="{StaticResource KX_Text}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="380" /></StackPanel>
+                                                </CheckBoxEx>
+                                                <!-- the presets strip along the bottom edge -->
+                                                <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=ShowFilterBar, Mode=TwoWay}">
+                                                    <StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconFilter}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" VerticalAlignment="Top" /><StackPanel VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_ShowFilterBar}" Style="{StaticResource KX_Text}" TextWrapping="Wrap" MaxWidth="380" /><TextBlock Text="{DynamicResource LOC_KX_ShowFilterBarSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" MaxWidth="380" /></StackPanel></StackPanel>
                                                 </CheckBoxEx>
                                                 <TextBlock Text="{DynamicResource LOC_KX_SecMoving}" Style="{StaticResource KX_SectionHeader}" />
                                                 <ButtonEx Style="{StaticResource KX_MenuButton}" Command="{PluginSettings Plugin=Kippix, Path=FreeMoveCommand}" CommandParameter="freemove">

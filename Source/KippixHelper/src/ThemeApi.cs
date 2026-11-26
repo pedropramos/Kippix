@@ -1284,14 +1284,17 @@ namespace KippixHelper
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && VerticalBarKey(e)) return;   // the shortcut bar down the side
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && LibraryBackKey(e)) { e.Handled = true; padHandled = e; return; }   // the library view: B, back to the home screen
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && FolderBackKey(e)) { e.Handled = true; padHandled = e; return; }   // Folder: B in a folder, back to the folder tiles
+                if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && FilterBarBackKey(e)) { e.Handled = true; padHandled = e; return; }   // B on the filter presets strip: back to the game you left
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && HomeBackKey(e)) { e.Handled = true; padHandled = e; return; }   // (0.99.62) B on the home screen: the first game / the top bar
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && BoardKey(e)) { e.Handled = true; return; }   // the Board
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && CarouselKey(e)) { e.Handled = true; return; }   // Row's carousel: round the ends, the tiles
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && ExtraRowKey(e)) { e.Handled = true; return; }   // the rows under the games
-                if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && LibraryDownKey(e)) { e.Handled = true; return; }   // Row: Down with nothing below the games: the library view
+                if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && LibraryDownKey(e)) { e.Handled = true; return; }   // Row: Down with nothing below the games: the filter presets strip, then the library view
+                if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && FilterBarDownKey(e)) { e.Handled = true; return; }   // Down on the filter presets strip: the library view
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && JustKey(e)) { e.Handled = true; return; }   // the mosaic: its rows are ragged, so it moves the highlight itself
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && detailsOpen && (e.Key == Key.Up || e.Key == Key.Down) && DetailsMoreKey(e)) { e.Handled = true; return; }
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && WidgetNavKey(e)) return;   // Up from the games to the widgets
+                if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && FilterBarUpKey(e)) { e.Handled = true; return; }   // Up from the filter presets strip: back to the game you left
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && !detailsOpen && UpToTopBar(e)) { e.Handled = true; return; }   // Up from the top of the games: the top bar
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && detailsOpen && (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Up || e.Key == Key.Down) && DetailsSideNav(e))
                     return;
@@ -1780,6 +1783,7 @@ namespace KippixHelper
                 SetMasterOffset(masterMoving.Key, moveStartX, moveStartY);
                 SetMasterRotation(masterMoving.Key, moveStartRot);
                 RestoreMoveStartSize(masterMoving);   // (and a size Y took back while moving)
+                FilterBarMoveLook(masterMoving, false);   // the filter presets strip: away again, its own fade from here
                 masterMoving = null;
                 SaveSettings();
                 ApplyMasterOffsets();
@@ -2259,6 +2263,7 @@ namespace KippixHelper
                                          "HintsSizeText", "LogoSizeText", "InfoSizeText",
                                          "ShowFilterLabel", "FilterAbove", "FilterAlignment",
                                          "FilterAboveMargin",
+                                         "ShowFilterBar", "FilterBarShown",   // the presets strip along the bottom edge
                                          "CardsMargin", "CardOffsetText", "CardKnobMargin", "CardFillWidth" })
                 Notify(n);
         }

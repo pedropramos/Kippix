@@ -33,6 +33,7 @@ namespace KippixHelper
             new MasterElement { Key = "home.info",   Screen = "home", LocKey = "LOC_KX_MeInfo",    Fallback = "Game info",    Names = new[] { "KX_InfoLine" } },
             new MasterElement { Key = "home.hints",  Screen = "home", LocKey = "LOC_KX_MeHints",   Fallback = "Button hints", Names = new[] { "KX_HintsRow" } },
             new MasterElement { Key = "home.filter", Screen = "home", LocKey = "LOC_KX_MeFilter",  Fallback = "Filter name",  Names = new[] { "KX_FilterAbove" } },
+            new MasterElement { Key = "home.filterbar", Screen = "home", LocKey = "LOC_KX_MeFilterBar", Fallback = "Filter presets bar", Names = new[] { "KX_FilterBar" } },   // the strip along the bottom edge: moves as a whole, "delete" hides it
             // (0.96) under the game info, each its own part
             new MasterElement { Key = "home.hltb",    Screen = "home", LocKey = "LOC_KX_MeHomeHltb",    Fallback = "How long to beat", Names = new[] { "KX_HomeHltb" } },
             new MasterElement { Key = "home.players", Screen = "home", LocKey = "LOC_KX_MeHomePlayers", Fallback = "Playing now",      Names = new[] { "KX_HomePlayers" } },
@@ -436,6 +437,7 @@ namespace KippixHelper
             moveStartCardSize = settings.CardSize;
             moveStartGridCols = settings.GridColumns;
             masterMoving = el;
+            FilterBarMoveLook(el, true);   // the filter presets strip: away when nothing's on it, so it shows while it's being moved
             // the options step aside while you move it; "master" counts as an open panel so nothing else reacts to the keys
             openPanel = "master";
             NotifyPanels();
@@ -604,6 +606,7 @@ namespace KippixHelper
             EndPickExtras(keep);   // (B: its layer and opacity back too)
             SaveSettings();
             masterMoving = null;
+            FilterBarMoveLook(el, false);   // the filter presets strip: away again, its own fade from here
             EditCheckpointAfterPick();   // put down: an undo step
             StopDrag();
             ApplyMasterOffsets();

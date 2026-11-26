@@ -280,7 +280,7 @@ namespace KippixHelper
         private void NotifyFolderSettings()
         {
             foreach (string n in new[] { "IsFolderMode", "RowSettingsShown", "RowDesignTopShown", "RowDesignFolderShown", "GridSettingsShown", "ListSettingsShown", "FolderDesignText", "FolderDesignSub", "FolderDuplicates",
-                                         "FolderSortText", "PlayniteFilterMarksShown", "HomeSearchShown", "FilterAbove",
+                                         "FolderSortText", "PlayniteFilterMarksShown", "HomeSearchShown", "FilterAbove", "FilterBarShown",
                                          "FoldersSummary", "HomeLabelOwn", "HomeLabelText", "HomeLayoutText", "HomeRowsSummary", "IsRowLower", "FolderTileCountText",
                                          "BoardSettingsShown", "IsNotBoardMode", "ShowCardLook", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing" })
                 Notify(n);

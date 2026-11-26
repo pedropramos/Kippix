@@ -107,6 +107,8 @@ namespace KippixHelper
         // Home: the active filter preset's name
         public bool ShowFilterLabel = true;
         public int FilterPosition = 0;             // no longer used (kept so older settings files read the same): the filter name is placed with Free move
+        // Home: the filter presets strip along the bottom edge (ThemeApi.FilterBar.cs)
+        public bool ShowFilterBar = true;
 
         // General
         public bool ShowTooltips = true;
