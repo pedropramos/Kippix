@@ -437,7 +437,6 @@ namespace KippixHelper
             moveStartCardSize = settings.CardSize;
             moveStartGridCols = settings.GridColumns;
             masterMoving = el;
-            FilterBarMoveLook(el, true);   // the filter presets strip: away when nothing's on it, so it shows while it's being moved
             // the options step aside while you move it; "master" counts as an open panel so nothing else reacts to the keys
             openPanel = "master";
             NotifyPanels();
@@ -606,7 +605,6 @@ namespace KippixHelper
             EndPickExtras(keep);   // (B: its layer and opacity back too)
             SaveSettings();
             masterMoving = null;
-            FilterBarMoveLook(el, false);   // the filter presets strip: away again, its own fade from here
             EditCheckpointAfterPick();   // put down: an undo step
             StopDrag();
             ApplyMasterOffsets();

@@ -10,8 +10,9 @@ namespace KippixHelper
     /// <summary>
     /// The filter presets strip along the bottom edge of the home screen (the theme's KX_FilterBar,
     /// CustomControls/FilterPresetSelector.xaml), Solaris-style: Playnite's saved filters as pills, each with
-    /// its icon. The strip is away until something is on it. In a Row layout, where a Down at the bottom of
-    /// the games opens the library view (Settings › Home settings › Game cards and layout › Row: Down opens
+    /// its icon, always there when it shows (Solaris's "Bottom bar always visible" mode), the pills dim until
+    /// they have the highlight, the mouse, or are the chosen one. In a Row layout, where a Down at the bottom
+    /// of the games opens the library view (Settings › Home settings › Game cards and layout › Row: Down opens
     /// the library view), the strip sits between the two: the first Down puts the highlight on it (on the
     /// chosen preset), a second Down opens the library view, and Up or B go back to the game you left.
     /// In Free move the strip is one part: it moves as a whole, and "delete" hides it like any other part.
@@ -103,21 +104,6 @@ namespace KippixHelper
             PlaySound("move");
             FocusSelectedCard();
             return true;
-        }
-
-        /// <summary>The strip fades away when nothing is on it, so Free move / Master edit would pick up an invisible thing:
-        /// while it's being moved it shows, and the fade takes it back when it's put down.</summary>
-        private static void FilterBarMoveLook(MasterElement el, bool moving)
-        {
-            if (el == null || el.Key != "home.filterbar") return;
-            try
-            {
-                var bar = UiTools.FindByName(Application.Current.MainWindow, "KX_FilterBar");
-                if (bar == null) return;
-                bar.BeginAnimation(UIElement.OpacityProperty, null);   // (the fade's own animation lets go)
-                bar.Opacity = moving || bar.IsMouseOver || bar.IsKeyboardFocusWithin ? 1 : 0;
-            }
-            catch (Exception) { }
         }
 
         /// <summary>B (Esc, Backspace) from the strip: back onto the game you left (a search still clears first, as B does everywhere on the home screen).</summary>

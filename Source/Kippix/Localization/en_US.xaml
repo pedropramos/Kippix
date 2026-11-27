@@ -243,7 +243,7 @@
     <sys:String x:Key="LOC_KX_ExitPlaynite">Exit Playnite</sys:String>
     <sys:String x:Key="LOC_KX_ShowFilterLabel">Show the current filter</sys:String>
     <sys:String x:Key="LOC_KX_ShowFilterBar">Show the filter presets bar</sys:String>
-    <sys:String x:Key="LOC_KX_ShowFilterBarSub">Your saved filters along the bottom edge: pick one with A or a click. It fades in with the highlight, and Down from it goes on to the library view.</sys:String>
+    <sys:String x:Key="LOC_KX_ShowFilterBarSub">Your saved filters along the bottom edge: pick one with A or a click. Down from the games puts the highlight on it; Down again goes on to the library view.</sys:String>
     <sys:String x:Key="LOC_KX_SoundEffects">Menu sounds</sys:String>
     <sys:String x:Key="LOC_KX_SoundStyle">Sound style</sys:String>
     <sys:String x:Key="LOC_KX_Volume">Volume</sys:String>

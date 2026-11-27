@@ -1501,57 +1501,23 @@
                                 </Grid>
 
                                 <!-- ===================== FILTER PRESETS (Settings › Home settings › Logo, game info & button hints) =====================
-                                     Playnite's saved filters as a strip along the bottom edge, Solaris-style (its own sizes and states:
-                                     a 60 px strip, 5% white fill, hairline, and everything half-dim until it has the highlight):
-                                     one pill per preset (CustomControls/FilterPresetSelector.xaml; Playnite's own FilterPresetSelector
-                                     control fills it and applies the preset that's picked), each with its icon from Images/FilterIcons.
-                                     Away until something is on it - Down at the bottom of the games puts the highlight there
-                                     (ThemeApi.FilterBar.cs), the mouse brings it back - and the helper hides it while a folder or the
-                                     library view has the screen. The games sit clear of it (ThemeApi.HomeRows.cs: CardsMarginFor). -->
+                                     Playnite's saved filters as a strip along the bottom edge, Solaris-style (its own sizes and states, and
+                                     its "Bottom bar always visible" mode): one pill per preset (CustomControls/FilterPresetSelector.xaml;
+                                     Playnite's own FilterPresetSelector control fills it and applies the preset that's picked), each with its
+                                     icon from Images/FilterIcons, the pills dim until they have the highlight, the mouse, or are the chosen
+                                     one. Always there when it shows - the helper hides it while a folder or the library view has the screen.
+                                     The games sit clear of it (ThemeApi.HomeRows.cs: CardsMarginFor). -->
                                 <Border x:Name="KX_FilterBar" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Bottom" Height="60"
-                                        BorderThickness="0,1,0,0"
+                                        Background="#0DF2F2F2" BorderThickness="0,1,0,0"
                                         Visibility="{PluginSettings Plugin=Kippix, Path=FilterBarShown, FallbackValue=Collapsed}">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#0DF2F2F2" />
-                                            <!-- Solaris's hairline: 5% white, brighter in the middle -->
-                                            <Setter Property="BorderBrush">
-                                                <Setter.Value>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#0DF2F2F2" Offset="0" />
-                                                        <GradientStop Color="#1AF2F2F2" Offset="0.5" />
-                                                        <GradientStop Color="#0DF2F2F2" Offset="1" />
-                                                    </LinearGradientBrush>
-                                                </Setter.Value>
-                                            </Setter>
-                                            <Setter Property="Opacity" Value="0" />
-                                            <Style.Triggers>
-                                                <!-- away when nothing is on it; back with the highlight or the mouse.
-                                                     One trigger for it (fade out only when neither is on the strip), so the two never fight;
-                                                     Solaris's timings: a beat before it goes, both over 0.2 s -->
-                                                <MultiTrigger>
-                                                    <MultiTrigger.Conditions>
-                                                        <Condition Property="IsKeyboardFocusWithin" Value="False" />
-                                                        <Condition Property="IsMouseOver" Value="False" />
-                                                    </MultiTrigger.Conditions>
-                                                    <MultiTrigger.EnterActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" BeginTime="0:0:0.1" />
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </MultiTrigger.EnterActions>
-                                                    <MultiTrigger.ExitActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </MultiTrigger.ExitActions>
-                                                </MultiTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
+                                    <!-- Solaris's hairline: 5% white, brighter in the middle -->
+                                    <Border.BorderBrush>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#0DF2F2F2" Offset="0" />
+                                            <GradientStop Color="#1AF2F2F2" Offset="0.5" />
+                                            <GradientStop Color="#0DF2F2F2" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.BorderBrush>
                                     <Grid FocusManager.FocusedElement="{Binding ElementName=PART_FilterPresetSelector}">
                                         <FilterPresetSelector x:Name="PART_FilterPresetSelector" />
                                     </Grid>

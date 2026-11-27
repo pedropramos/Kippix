@@ -1783,7 +1783,6 @@ namespace KippixHelper
                 SetMasterOffset(masterMoving.Key, moveStartX, moveStartY);
                 SetMasterRotation(masterMoving.Key, moveStartRot);
                 RestoreMoveStartSize(masterMoving);   // (and a size Y took back while moving)
-                FilterBarMoveLook(masterMoving, false);   // the filter presets strip: away again, its own fade from here
                 masterMoving = null;
                 SaveSettings();
                 ApplyMasterOffsets();
