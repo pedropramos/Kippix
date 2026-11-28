@@ -1,10 +1,11 @@
 name: Custom release
 
 # (fork) Release what's on main right now, without waiting for the next upstream release.
-# The tag is the upstream version main is based on plus a fourth number (v1.1.1.1, v1.1.1.2, ...):
-# the theme's updater ranks those between upstream's releases (1.1.1 < 1.1.1.1 < 1.1.2), so a
-# custom release goes out to installed copies immediately and the next upstream release still
-# supersedes it. Run it from the Actions tab after merging your own changes into main.
+# The tag is the upstream version main is based on, a counter, and the date: v1.1.1.7-20261128.
+# The updater's Version compare reads the number (1.1.1 < 1.1.1.7 < 1.1.2) and drops the date,
+# so a custom release goes out to installed copies immediately and the next upstream release
+# still supersedes it; the manifests get the number alone (Playnite parses them strictly).
+# Run it from the Actions tab after merging your own changes into main.
 
 on:
   workflow_dispatch:
@@ -41,17 +42,20 @@ jobs:
           BASE="$(gh api "repos/${UPSTREAM}/releases/latest" --jq .tag_name)"
           B="${BASE#v}"
           N=$(( $(git tag -l "v${B}.*" | wc -l) + 1 ))
-          TAG="v${B}.${N}"
+          STAMP="$(date -u +%Y%m%d)"
+          TAG="v${B}.${N}-${STAMP}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "number=${B}.${N}" >> "$GITHUB_OUTPUT"   # the numeric part: what the updater and the manifests see
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "Releasing $TAG (based on upstream $BASE)"
 
-      # main keeps upstream's version lines; the release tag is what the updater compares,
-      # so the build gets the tag's number in both manifests.
+      # main keeps upstream's version lines; the release tag is what the updater compares, so the build gets
+      # the tag's number in both manifests - the number alone: Playnite parses the manifests strictly, and
+      # the updater strips the date from the tag on its side of the comparison anyway.
       - name: Put the release's version in the manifests (for this build only)
         shell: pwsh
         run: |
-          $v = "${{ steps.tag.outputs.tag }}".TrimStart('v', 'V')
+          $v = "${{ steps.tag.outputs.number }}"
           foreach ($f in "Source/Kippix/theme.yaml", "Source/KippixHelper/extension.yaml") {
             (Get-Content $f) -replace '^Version:.*', "Version: $v" | Set-Content $f
           }
