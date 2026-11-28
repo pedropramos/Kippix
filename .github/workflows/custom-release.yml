@@ -115,7 +115,7 @@ jobs:
         run: |
           TAG="${{ steps.tag.outputs.tag }}"
           v="${TAG#v}"
-          gh release create "$TAG" --target main --title "Kippix $TAG (fork)" --notes-file notes.md \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "Kippix $TAG (fork)" --notes-file notes.md \
             "Kippix-$v.pthm" "KippixHelper-$v.pext"
 
       - name: Build log, if it failed
