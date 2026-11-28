@@ -140,7 +140,7 @@ jobs:
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "Kippix-$v.pthm" "KippixHelper-$v.pext" --clobber
           else
             if ! gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "Kippix $TAG (fork)" --notes-file notes.md \
-                 "Kippix-$v.pthm" "KippixHelper-$v.pext" --verbose; then
+                 "Kippix-$v.pthm" "KippixHelper-$v.pext"; then
               echo "== create said the release is already there (a fresh fork's index can lag): retrying as an upload"
               sleep 5
               gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1 || { echo "still no release, and create keeps failing"; exit 1; }
