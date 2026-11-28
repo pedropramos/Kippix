@@ -16,9 +16,11 @@ namespace KippixHelper
     /// <summary>Options › Help: GitHub, checking for updates, a support log, extra logging, donate, who made it.</summary>
     public partial class ThemeApi
     {
-        // (1.0.0) the public repository: the GitHub link, update checks (its latest release) and the Community gallery
-        private const string GitHubUrl = "https://github.com/Kipping0/Kippix";
-        private const string GitHubRepo = "Kipping0/Kippix";
+        // (1.0.0) the public repository: the GitHub link, update checks (its latest release) and the Community gallery.
+        // (fork) this build is the pedropramos fork: updates and the link point here, so the fork's releases
+        // (upstream: Kipping0/Kippix, automatically synced and rebuilt on its releases) are what's offered.
+        private const string GitHubUrl = "https://github.com/pedropramos/Kippix";
+        private const string GitHubRepo = "pedropramos/Kippix";
         private const string DonateUrl = "";   // (none: the Donate row is hidden)
 
         public ICommand HelpGitHubCommand { get; private set; }

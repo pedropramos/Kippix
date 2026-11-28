@@ -1,0 +1,142 @@
+name: Sync upstream release
+
+# (fork) Kippix's release pipeline, on the pedropramos fork: when Kipping0/Kippix publishes a
+# release, merge its tag into this fork's main, build the theme (.pthm) and the helper (.pext)
+# with the fork's own changes on top, and publish them here under the same tag. The theme's
+# in-app updater checks this fork's releases (GitHubRepo in ThemeApi.Help.cs), so updates
+# flow to installed copies from here. Runs every 6 hours; the check itself is one API call
+# when there's nothing new, and can always be run by hand from the Actions tab.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: Kipping0/Kippix
+
+jobs:
+  sync-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Upstream's latest release
+        id: upstream
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$(gh api "repos/${UPSTREAM}/releases/latest" --jq .tag_name)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"   # already released here: nothing to do
+            echo "Already released here: $TAG"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge the upstream release into main
+        if: steps.upstream.outputs.new == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "https://github.com/${UPSTREAM}.git"
+          git fetch upstream --tags
+          if ! git merge --no-edit "refs/tags/${{ steps.upstream.outputs.tag }}"; then
+            git merge --abort || true
+            echo "::error::Upstream ${{ steps.upstream.outputs.tag }} doesn't merge cleanly into main; it needs a manual merge"
+            gh issue create \
+              --title "Merge needed: upstream ${{ steps.upstream.outputs.tag }}" \
+              --body "The upstream release ${{ steps.upstream.outputs.tag }} doesn't merge cleanly into \`main\`. Resolve the conflicts by hand, push, then re-run [Sync upstream release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/upstream-release.yml)." \
+              || true
+            exit 1
+          fi
+          git push origin HEAD:main
+
+      # The fork keeps upstream's version lines untouched (upstream owns them, so future merges
+      # never conflict); the release tag is what the theme's updater compares, so the build gets
+      # the tag's number into both manifests.
+      - name: Put the release's version in the manifests (for this build only)
+        if: steps.upstream.outputs.new == 'true'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.upstream.outputs.tag }}".TrimStart('v', 'V')
+          foreach ($f in "Source/Kippix/theme.yaml", "Source/KippixHelper/extension.yaml") {
+            (Get-Content $f) -replace '^Version:.*', "Version: $v" | Set-Content $f
+          }
+
+      - name: Playnite (its SDK, for the helper's compiler)
+        if: steps.upstream.outputs.new == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = gh api repos/JosefNemec/Playnite/releases/latest --jq '.assets[] | select(.name | endswith(".7z")) | .browser_download_url' | Select-Object -First 1
+          if (-not $zip) { throw "No Playnite package found in its latest release" }
+          Invoke-WebRequest $zip -OutFile playnite.7z
+          7z x playnite.7z -oD:\playnite -y | Out-Null
+          $sdk = (Get-ChildItem D:\playnite -Recurse -Filter Playnite.SDK.dll | Select-Object -First 1).DirectoryName
+          if (-not $sdk) { throw "Playnite.SDK.dll not found in the package" }
+          "PLAYNITE=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build the helper (.pext)
+        if: steps.upstream.outputs.new == 'true'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.upstream.outputs.tag }}".TrimStart('v', 'V')
+          powershell -NoProfile -ExecutionPolicy Bypass -File Source\KippixHelper\build.ps1 -PlaynitePath $env:PLAYNITE -CompileOnly
+          $out = "Source/KippixHelper/build"
+          Copy-Item Source\KippixHelper\extension.yaml $out
+          Copy-Item Source\KippixHelper\icon.png $out
+          Compress-Archive -Path "$out\*" -DestinationPath "KippixHelper-$v.pext" -Force
+
+      - name: Pack the theme (.pthm)
+        if: steps.upstream.outputs.new == 'true'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.upstream.outputs.tag }}".TrimStart('v', 'V')
+          Compress-Archive -Path Source\Kippix\* -DestinationPath "Kippix-$v.pthm" -Force
+
+      - name: Release notes
+        if: steps.upstream.outputs.new == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${UPSTREAM}/releases/tags/${{ steps.upstream.outputs.tag }}" --jq .body > upstream-notes.md
+          printf 'Personal fork of [Kipping0/Kippix](https://github.com/Kipping0/Kippix): upstream **%s** with this fork'\''s own changes (the commits on [main](%s), which are merged in).\n\n---\n\n' \
+            "${{ steps.upstream.outputs.tag }}" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commits/main" > notes.md
+          cat upstream-notes.md >> notes.md
+
+      - name: Publish the release on this fork
+        if: steps.upstream.outputs.new == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.upstream.outputs.tag }}"
+          v="${TAG#v}"
+          gh release create "$TAG" --target main --title "Kippix $TAG (fork)" --notes-file notes.md \
+            "Kippix-$v.pthm" "KippixHelper-$v.pext"
+
+      - name: Build log, if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: Source/KippixHelper/build.log
+          if-no-files-found: ignore
