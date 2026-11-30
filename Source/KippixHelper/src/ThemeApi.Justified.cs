@@ -627,6 +627,7 @@ namespace KippixHelper
             HomeModeChanged();
             LibraryHeaderPlace();
             Notify("IsLibraryOpen");
+            Notify("FilterBarShown");   // the strip doesn't show over the library view
             LibraryLandingChanged(false);
             LibraryFocusSoon(0);
             return true;
@@ -646,6 +647,7 @@ namespace KippixHelper
             JustPerfFrames(false);
             HomeModeChanged();
             Notify("IsLibraryOpen");
+            Notify("FilterBarShown");   // back from the library view: the strip again
             LibraryLandingChanged(true);
             LibraryFocusSoon(0);
             return true;
@@ -711,6 +713,9 @@ namespace KippixHelper
         {
             if (!settings.LibraryDownOpens || settings.HomeLayoutMode != 0 || LibraryOpen) return false;
             if (e.IsRepeat || libraryDownHeld || IsPadRelease(e)) return false;
+            // the filter presets strip sits between the games and the library view: this Down puts the
+            // highlight on it, the next one (FilterBarDownKey) opens the library view
+            if (FilterBarTakeDown(e)) return true;
             return OpenLibraryView();
         }
 

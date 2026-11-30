@@ -357,7 +357,7 @@ namespace KippixHelper
                 case "game.desc": return "desc";
                 case "game.media": return "media";
                 case "game.friends": return "friends";
-                case "game.clock": case "game.hints": case "home.logo": case "home.info": case "home.filter": case "home.hints":
+                case "game.clock": case "game.hints": case "home.logo": case "home.info": case "home.filter": case "home.filterbar": case "home.hints":
                 case "home.hltb": case "home.players": case "home.friends": case "home.progress": return key;   // (0.97: the parts under the game info too)
             }
             if (key != null && key.StartsWith("game.sec.", StringComparison.Ordinal)) return key.Substring(9);
@@ -465,6 +465,7 @@ namespace KippixHelper
                 case "home.logo": ShowLogo = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
                 case "home.info": ShowGameInfo = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
                 case "home.filter": ShowFilterLabel = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
+                case "home.filterbar": ShowFilterBar = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
                 case "home.hltb": HomeHltb = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
                 case "home.players": InfoPlayers = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
                 case "home.friends": InfoFriends = false; how = Loc("LOC_KX_HomePartBackHow", "Bring it back: Settings › Home settings › Logo, game info & button hints"); break;
@@ -542,6 +543,7 @@ namespace KippixHelper
                 case "home.logo": return settings.ShowLogo;
                 case "home.info": return settings.ShowGameInfo;
                 case "home.filter": return settings.ShowFilterLabel;
+                case "home.filterbar": return settings.ShowFilterBar;
                 case "home.hltb": return settings.HomeHltb;
                 case "home.players": return settings.InfoPlayers;
                 case "home.friends": return settings.InfoFriends;
@@ -846,7 +848,7 @@ namespace KippixHelper
                     ClosePanels();
                     ui.BeginInvoke(new Action(() => { ToggleProfile(); SetProfilePage("me"); }), DispatcherPriority.Loaded);
                     return;
-                case "home.filter": case "home.hltb": case "home.players": case "home.friends": case "home.progress": page = "cardinfo"; break;
+                case "home.filter": case "home.filterbar": case "home.hltb": case "home.players": case "home.friends": case "home.progress": page = "cardinfo"; break;
                 case "home.logo": case "home.info": case "home.hints": page = "cardinfo"; break;
                 case "game.logo": detPartKey = "logo"; page = "detpart"; break;     // show it, send it to the lower page...
                 case "game.media": detPartKey = "media"; page = "detpart"; break;

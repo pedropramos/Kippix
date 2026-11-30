@@ -1500,6 +1500,29 @@
                                     </Border>
                                 </Grid>
 
+                                <!-- ===================== FILTER PRESETS (Settings › Home settings › Logo, game info & button hints) =====================
+                                     Playnite's saved filters as a strip along the bottom edge, Solaris-style (its own sizes and states, and
+                                     its "Bottom bar always visible" mode): one pill per preset (CustomControls/FilterPresetSelector.xaml;
+                                     Playnite's own FilterPresetSelector control fills it and applies the preset that's picked), each with its
+                                     icon from Images/FilterIcons, the pills dim until they have the highlight, the mouse, or are the chosen
+                                     one. Always there when it shows - the helper hides it while a folder or the library view has the screen.
+                                     The games sit clear of it (ThemeApi.HomeRows.cs: CardsMarginFor). -->
+                                <Border x:Name="KX_FilterBar" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Bottom" Height="60"
+                                        Background="#0DF2F2F2" BorderThickness="0,1,0,0"
+                                        Visibility="{PluginSettings Plugin=Kippix, Path=FilterBarShown, FallbackValue=Collapsed}">
+                                    <!-- Solaris's hairline: 5% white, brighter in the middle -->
+                                    <Border.BorderBrush>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#0DF2F2F2" Offset="0" />
+                                            <GradientStop Color="#1AF2F2F2" Offset="0.5" />
+                                            <GradientStop Color="#0DF2F2F2" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.BorderBrush>
+                                    <Grid FocusManager.FocusedElement="{Binding ElementName=PART_FilterPresetSelector}">
+                                        <FilterPresetSelector x:Name="PART_FilterPresetSelector" />
+                                    </Grid>
+                                </Border>
+
                                 <TextBlock Grid.Row="1" Grid.RowSpan="2" FontSize="36" Text="{DynamicResource LOCNoGamesFound}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
@@ -3595,6 +3618,10 @@
                                                 <TextBlock Text="{DynamicResource LOC_KX_SecFilter}" Style="{StaticResource KX_SectionHeader}" />
                                                 <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=ShowFilterLabel, Mode=TwoWay}">
                                                     <StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconFilter}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" /><TextBlock Text="{DynamicResource LOC_KX_ShowFilterLabel}" Style="{StaticResource KX_Text}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="380" /></StackPanel>
+                                                </CheckBoxEx>
+                                                <!-- the presets strip along the bottom edge -->
+                                                <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=ShowFilterBar, Mode=TwoWay}">
+                                                    <StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconFilter}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" VerticalAlignment="Top" /><StackPanel VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_ShowFilterBar}" Style="{StaticResource KX_Text}" TextWrapping="Wrap" MaxWidth="380" /><TextBlock Text="{DynamicResource LOC_KX_ShowFilterBarSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" MaxWidth="380" /></StackPanel></StackPanel>
                                                 </CheckBoxEx>
                                                 <TextBlock Text="{DynamicResource LOC_KX_SecMoving}" Style="{StaticResource KX_SectionHeader}" />
                                                 <ButtonEx Style="{StaticResource KX_MenuButton}" Command="{PluginSettings Plugin=Kippix, Path=FreeMoveCommand}" CommandParameter="freemove">

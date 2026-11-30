@@ -320,7 +320,11 @@ namespace KippixHelper
                 case 2: return settings.ListSide == 0 ? new Thickness(64, 0, 0, ListBottom) : new Thickness(0, 0, 64, ListBottom);
                 case 6: return new Thickness(justLeft, justTop, 0, justBottom);   // the mosaic: across the screen, where ApplyJustified worked out (ThemeApi.Justified.cs)
             }
-            return new Thickness(left, 0, 0, -55 + settings.CardOffset);
+            // the filter presets strip has the bottom edge: in Row the cards sit clear of it. The cards' art ends
+            // ~55 px above the list's own bottom edge (that's what the -55 made up for), so the strip's room goes on top
+            // of the old -55 rather than in its place - otherwise the games end up 55 px higher than they should
+            double bottom = -55 + (FilterBarRoom > 0 ? FilterBarRoom : 0);
+            return new Thickness(left, 0, 0, bottom + settings.CardOffset);
         }
         private double ListBottom { get { return Math.Max(10, 34 + settings.CardOffset); } }
         private double cardsWidth = double.NaN;
