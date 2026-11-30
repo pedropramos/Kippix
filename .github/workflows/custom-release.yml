@@ -1,0 +1,127 @@
+name: Custom release
+
+# (fork) Release what's on main right now, without waiting for the next upstream release.
+# The tag is the upstream version main is based on, a counter, and the date: v1.1.1.7-20261128.
+# The updater's Version compare reads the number (1.1.1 < 1.1.1.7 < 1.1.2) and drops the date,
+# so a custom release goes out to installed copies immediately and the next upstream release
+# still supersedes it; the manifests get the number alone (Playnite parses them strictly).
+# Run it from the Actions tab after merging your own changes into main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "One line about what's in this release (the top of the release notes)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: Kipping0/Kippix
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the tag
+        id: tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE="$(gh api "repos/${UPSTREAM}/releases/latest" --jq .tag_name)"
+          B="${BASE#v}"
+          N=$(( $(git tag -l "v${B}.*" | wc -l) + 1 ))
+          STAMP="$(date -u +%Y%m%d)"
+          TAG="v${B}.${N}-${STAMP}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "number=${B}.${N}" >> "$GITHUB_OUTPUT"   # the numeric part: what the updater and the manifests see
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "Releasing $TAG (based on upstream $BASE)"
+
+      # main keeps upstream's version lines; the release tag is what the updater compares, so the build gets
+      # the tag's number in both manifests - the number alone: Playnite parses the manifests strictly, and
+      # the updater strips the date from the tag on its side of the comparison anyway.
+      - name: Put the release's version in the manifests (for this build only)
+        shell: pwsh
+        run: |
+          $v = "${{ steps.tag.outputs.number }}"
+          foreach ($f in "Source/Kippix/theme.yaml", "Source/KippixHelper/extension.yaml") {
+            (Get-Content $f) -replace '^Version:.*', "Version: $v" | Set-Content $f
+          }
+
+      - name: Playnite (its SDK, for the helper's compiler)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = gh api repos/JosefNemec/Playnite/releases/latest --jq '.assets[] | select(.name | endswith(".7z")) | .browser_download_url' | Select-Object -First 1
+          if (-not $zip) { throw "No Playnite package found in its latest release" }
+          Invoke-WebRequest $zip -OutFile playnite.7z
+          7z x playnite.7z -oD:\playnite -y | Out-Null
+          $sdk = (Get-ChildItem D:\playnite -Recurse -Filter Playnite.SDK.dll | Select-Object -First 1).DirectoryName
+          if (-not $sdk) { throw "Playnite.SDK.dll not found in the package" }
+          "PLAYNITE=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build the helper (.pext)
+        shell: pwsh
+        run: |
+          $v = "${{ steps.tag.outputs.tag }}".TrimStart('v', 'V')
+          powershell -NoProfile -ExecutionPolicy Bypass -File Source\KippixHelper\build.ps1 -PlaynitePath $env:PLAYNITE -CompileOnly
+          $out = "Source/KippixHelper/build"
+          Copy-Item Source\KippixHelper\extension.yaml $out
+          Copy-Item Source\KippixHelper\icon.png $out
+          Compress-Archive -Path "$out\*" -DestinationPath "KippixHelper-$v.pext" -Force
+
+      - name: Pack the theme (.pthm)
+        shell: pwsh
+        run: |
+          $v = "${{ steps.tag.outputs.tag }}".TrimStart('v', 'V')
+          Compress-Archive -Path Source\Kippix\* -DestinationPath "Kippix-$v.pthm" -Force
+
+      - name: Release notes
+        shell: bash
+        run: |
+          {
+            if [ -n "${{ github.event.inputs.notes }}" ]; then
+              echo "${{ github.event.inputs.notes }}"
+              echo
+            fi
+            echo "The fork's own changes on top of upstream ${{ steps.tag.outputs.base }}:"
+            echo
+            if git rev-parse "refs/tags/${{ steps.tag.outputs.base }}" >/dev/null 2>&1; then
+              git log --oneline "refs/tags/${{ steps.tag.outputs.base }}..HEAD" | sed 's/^/- /'
+            else
+              git log --oneline -20 | sed 's/^/- /'
+            fi
+            echo
+            echo "Upstream's notes for ${{ steps.tag.outputs.base }}: ${GITHUB_SERVER_URL}/${UPSTREAM}/releases/tag/${{ steps.tag.outputs.base }}"
+          } > notes.md
+
+      - name: Publish the release on this fork
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          v="${TAG#v}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "Kippix $TAG (fork)" --notes-file notes.md \
+            "Kippix-$v.pthm" "KippixHelper-$v.pext"
+
+      - name: Build log, if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: Source/KippixHelper/build.log
+          if-no-files-found: ignore
