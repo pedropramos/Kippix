@@ -57,8 +57,14 @@ jobs:
           # not named "upstream": gh treats a remote by that name as the default repo for its commands,
           # and every plain gh call in this workflow has to stay on the fork
           git remote add kippix-upstream "https://github.com/${UPSTREAM}.git"
-          git fetch kippix-upstream --tags
-          if ! git merge --no-edit "refs/tags/${{ steps.upstream.outputs.tag }}"; then
+          # only the release tag is needed, and it lands under a name the fork never uses: the fork
+          # publishes its own releases under upstream's tag names (its v1.1.1 points at a fork commit,
+          # upstream's at a different one), so fetching all upstream tags fails the whole step with
+          # "! [rejected] v1.1.1 (would clobber existing tag)" before the merge even runs. --no-tags
+          # also keeps git from auto-following upstream's colliding tags into this fetch.
+          git fetch --no-tags kippix-upstream \
+            "refs/tags/${{ steps.upstream.outputs.tag }}:refs/tags/upstream/${{ steps.upstream.outputs.tag }}"
+          if ! git merge --no-edit "refs/tags/upstream/${{ steps.upstream.outputs.tag }}"; then
             git merge --abort || true
             echo "::error::Upstream ${{ steps.upstream.outputs.tag }} doesn't merge cleanly into main; it needs a manual merge"
             gh issue create --repo "$GITHUB_REPOSITORY" \
