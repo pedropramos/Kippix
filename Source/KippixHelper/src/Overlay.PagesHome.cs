@@ -173,9 +173,15 @@ namespace KippixOverlay
                         ImageW = 60,
                         ImageH = 80,
                         Chevron = true,
-                        Activate = () => PushConfirm("Switch to " + target.Name,
-                            name + " will be closed first. Any unsaved progress will be lost.",
-                            "\uE8AB", "Switch game", false, () => plugin.SwitchTo(target))
+                        Activate = () =>
+                        {
+                            // (Suspend game) the game going out is only held: nothing of it is lost, and it stays
+                            // held in the background - no question, and nothing is closed on the way to the new game
+                            if (plugin.GamePaused) { plugin.SwitchTo(target); return; }
+                            PushConfirm("Switch to " + target.Name,
+                                name + " will be closed first. Any unsaved progress will be lost.",
+                                "\uE8AB", "Switch game", false, () => plugin.SwitchTo(target))
+                        }
                     });
                 }
             }

@@ -451,7 +451,7 @@ namespace KippixHelper
             lastSelectAt = DateTime.Now;   // (the start-up black screen waits for the background to settle)
             PreviewSelectionChanged();
             try { LogoBalanceApply(); } catch (Exception) { }   // the logo's box for this game (ThemeApi.LogoBalance.cs)
-            if (Running.Any) Notify("DetPlaySwitches");   // (issue #11) the game page's Play button reads "Switch to" for a game that's running
+            if (Running.Any) { Notify("DetPlaySwitches"); Notify("DetPlaySuspended"); }   // (issue #11 + Suspend game) the game page's Play button, re-read for the game now selected: "Switch to" for one that's running, "Resume" for one that's held
             try { LiveSelectionChanged(); } catch (Exception) { }   // live backgrounds / animated art (ThemeApi.LiveBackground.cs)
             try { ShufflePageCover(game); } catch (Exception) { }   // Shuffle covers: the game page moved to another game
             try { HomeVideoSelectionChanged(game); } catch (Exception) { }   // (issue #13) the last game's video goes at once (ThemeApi.HomeVideo.cs)

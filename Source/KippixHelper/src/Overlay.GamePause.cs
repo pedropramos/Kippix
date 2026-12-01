@@ -166,6 +166,17 @@ namespace KippixOverlay
                 if (string.IsNullOrEmpty(exe)) return false;
                 string l = exe.ToLowerInvariant();
                 if (l == "explorer" || l == "playnite.fullscreenapp" || l == "playnite.desktopapp" || l == "discord") return false;
+                // (Suspend game) never take another held game's processes for this one's - the caller's window can be
+                // a stale one from before (the held game's window never comes to the front, so it can linger there)
+                lock (gate)
+                {
+                    var clash = paused.FirstOrDefault(x => x.PausedAt != DateTime.MinValue && x.Pids.Contains(pid));
+                    if (clash != null)
+                    {
+                        logger.Warn("Kippix overlay: process " + pid + " is " + clash.Name + "'s, held already: not held again");
+                        return false;
+                    }
+                }
                 List<uint> pids = TreePids(pid);   // children first, the game last
                 bool freezeHeld = GameFreeze.Holds(pid);   // (Freeze the game while the overlay is open: already held)
                 bool all = true;

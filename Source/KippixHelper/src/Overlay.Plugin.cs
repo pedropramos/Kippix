@@ -881,16 +881,18 @@ namespace KippixOverlay
             Game g = RunningGame;
             if (g == null) return;   // (a streaming window: nothing of the game's own to hold)
             if (GamePause.IsPaused(g.Id)) { Resume(); return; }
+            // (Suspend game) the window the tracker last saw can be another game's, held already (the held one never
+            // comes to the front, so it stayed): its processes are never taken for this game's
             uint pid = Native.GetProcessId(GameWindow);
-            if (pid == 0 || pid == ownPid || DiscordHelper.IsDiscordPid(pid))
+            if (pid == 0 || pid == ownPid || DiscordHelper.IsDiscordPid(pid) || GamePause.IsPausedPid(pid))
             {
-                // the tracker hasn't seen the game's window: the Running list may know it
+                // the tracker hasn't seen this game's window: the Running list may know it
                 var entry = KippixHelper.Running.Get(g.Id);
                 IntPtr h = entry != null ? KippixHelper.Running.FindWindow(entry) : IntPtr.Zero;
                 if (h != IntPtr.Zero) { GameWindow = h; pid = Native.GetProcessId(h); }
                 else if (entry != null && entry.StartedPid != 0 && entry.StartedPid != ownPid) pid = entry.StartedPid;
             }
-            if (pid == 0 || pid == ownPid || DiscordHelper.IsDiscordPid(pid))
+            if (pid == 0 || pid == ownPid || DiscordHelper.IsDiscordPid(pid) || GamePause.IsPausedPid(pid))
             {
                 Toast("Couldn't suspend " + GameName, "Its window wasn't found.");
                 return;
@@ -1404,8 +1406,24 @@ namespace KippixOverlay
             return true;
         }
 
+        /// <summary>
+        /// The overlay's Switch game. (Suspend game) the game going out is only held - it stays that way in the
+        /// background, and any number of games can be held at once: nothing is closed, the new one just starts.
+        /// A game that's going (nothing held): it's closed first, as ever (that flow's confirm says so).
+        /// </summary>
         internal void SwitchTo(Game target)
         {
+            if (GamePaused)
+            {
+                Toast("Starting " + target.Name, "");
+                Guid id = target.Id;
+                CloseOverlayThen(() =>
+                {
+                    BringPlayniteForward();
+                    StartGameSoon(id, 600);
+                });
+                return;
+            }
             pendingSwitch = target.Id;
             if (!CloseGame())
             {
@@ -1413,13 +1431,13 @@ namespace KippixOverlay
                 return;
             }
             Toast("Switching to " + target.Name, "");
-            Guid id = target.Id;
+            Guid id2 = target.Id;
             RunLater(() => OnUi(() =>
             {
-                if (pendingSwitch == id)
+                if (pendingSwitch == id2)
                 {
                     pendingSwitch = Guid.Empty;
-                    StartGameSoon(id, 0);
+                    StartGameSoon(id2, 0);
                 }
             }), 20000);
         }
