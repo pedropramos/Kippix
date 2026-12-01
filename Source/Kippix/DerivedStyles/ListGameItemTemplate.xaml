@@ -97,10 +97,13 @@
                                       Width="14" Height="14" Stretch="Uniform" />
                             </Border>
                             <!-- (issue #11) running now (Tile badges › Running): Playnite's own IsRunning, or Kippix's own list of what's running (an app Playnite
-                                 marks as stopped at once, like a browser already open: the helper sets Tag to "on", ThemeApi.HomeRows.cs BadgeCard) -->
-                            <Border x:Name="KX_BadgeRunning" CornerRadius="8" Background="#E64ADE80" Padding="8,2" Margin="6,0,0,0">
+                                 marks as stopped at once, like a browser already open: the helper sets Tag to "on", ThemeApi.HomeRows.cs BadgeCard).
+                                  (Suspend game) Tag "paused" while the game is held: the pill turns amber and reads SUSPENDED, and shows
+                                  even when Playnite itself doesn't know the game is running (found again after a restart) -->
+                            <Border x:Name="KX_BadgeRunning" CornerRadius="8" Padding="8,2" Margin="6,0,0,0">
                                 <Border.Style>
                                     <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#E64ADE80" />
                                         <Setter Property="Visibility" Value="Collapsed" />
                                         <Style.Triggers>
                                             <MultiDataTrigger>
@@ -114,7 +117,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="{DynamicResource LOC_KX_BadgeRunningText}" FontSize="13" FontFamily="{DynamicResource FontTitilliumWebBold}" Foreground="#FF0D0F12" />
+                                <TextBlock x:Name="KX_BadgeRunningText" Text="{DynamicResource LOC_KX_BadgeRunningText}" FontSize="13" FontFamily="{DynamicResource FontTitilliumWebBold}" Foreground="#FF0D0F12" />
                             </Border>
                             <!-- (r12) the game's store (Store logo on cards, off at first): set by the helper -->
                             <Border x:Name="KX_BadgeStore" CornerRadius="8" Background="#CC0D0F12" Padding="8,2" Margin="6,0,0,0" Visibility="Collapsed">
@@ -145,6 +148,13 @@
                             </MultiDataTrigger.Conditions>
                             <Setter Property="Visibility" Value="Visible" TargetName="BorderDarken" />
                         </MultiDataTrigger>
+                        <!-- (Suspend game) the game is held: the pill reads SUSPENDED, in amber, and shows even when Playnite's
+                             own IsRunning says nothing (the helper drives the Tag) -->
+                        <DataTrigger Binding="{Binding Tag, ElementName=KX_BadgeRunning}" Value="paused">
+                            <Setter TargetName="KX_BadgeRunning" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="KX_BadgeRunning" Property="Background" Value="#E6F5A623" />
+                            <Setter TargetName="KX_BadgeRunningText" Property="Text" Value="{DynamicResource LOC_KX_BadgeSuspendedText}" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

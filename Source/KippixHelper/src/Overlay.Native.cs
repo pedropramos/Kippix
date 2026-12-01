@@ -281,6 +281,7 @@ namespace KippixOverlay
         public static void CloseGracefully(uint pid, int waitMs, Action<bool> done)
         {
             GameFreeze.UnfreezeIf(pid);   // (1.0.4) a frozen game can't answer "close"
+            GamePause.UnpauseIf(pid);   // (Suspend game) a paused one can't either
             new System.Threading.Thread(() =>
             {
                 bool gentle = false;

@@ -52,7 +52,7 @@ namespace KippixOverlay
             };
             now.Sub = () =>
             {
-                double session = Math.Max(0, (DateTime.Now - plugin.GameStartedAt).TotalSeconds);
+                double session = plugin.SessionSeconds();   // (Suspend game) without the time it was held for
                 ulong played = (g != null ? g.Playtime : 0) + (ulong)session;
                 return GameData.FormatPlaytime(played) + " played  \u00B7  Session " + GameData.FormatPlaytime((ulong)session);
             };
@@ -61,7 +61,7 @@ namespace KippixOverlay
             if (total > 0)
                 extra.Children.Add(StatRow("\uE734", (double)unlocked / total, unlocked + " / " + total));
 
-            double playedHours = ((g != null ? g.Playtime : 0) + Math.Max(0, (DateTime.Now - plugin.GameStartedAt).TotalSeconds)) / 3600.0;
+            double playedHours = ((g != null ? g.Playtime : 0) + plugin.SessionSeconds()) / 3600.0;   // (Suspend game) without the time it was held for
             if (!plugin.Config.ShowHowLongToBeat)
             {
                 // Hidden in Plugin settings.
@@ -101,7 +101,22 @@ namespace KippixOverlay
             l.Add(now);
 
             // ---- Game actions ----
-            l.Add(Row("\uE768", "Resume game", name, () => plugin.Resume()));
+            // (Suspend game) Nyrna-style: the game's processes are held (no CPU, no sound), then the overlay closes and
+            // Playnite comes forward on the view before its "is running" screen; its tile says SUSPENDED meanwhile.
+            // While it's held the row reads Resume game, which carries it on and goes back to it - a Home button
+            // press while it runs does the same, so there's no separate row for that.
+            if (g != null)
+            {
+                var suspend = new MenuEntry
+                {
+                    Glyph = "\uE769",
+                    GlyphFunc = () => plugin.GamePaused ? "\uE768" : "\uE769",
+                    TitleFunc = () => plugin.GamePaused ? "Resume game" : "Suspend game",
+                    Sub = () => name,
+                    Activate = () => plugin.PauseGame()
+                };
+                l.Add(suspend);
+            }
             l.Add(Row("\uE80F", "Open Playnite", null, () => plugin.OpenPlaynite()));
             l.Add(Row("\uE711", "Close game", null, () =>
             {

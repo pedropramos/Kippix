@@ -51,7 +51,7 @@ namespace KippixHelper
         {
             runLastStart = DateTime.Now;
             runStartingId = g != null ? g.Id : Guid.Empty;
-            if (!settings.RunKeepBrowsing) return;
+            // (Suspend game) noted whatever the Keep browsing switch says: Suspend game comes back to this view too
             try
             {
                 var f = Keyboard.FocusedElement as UIElement;
@@ -198,8 +198,8 @@ namespace KippixHelper
             var w = Application.Current != null ? Application.Current.MainWindow : null;
             object vm = w != null ? w.DataContext : null;
             if (vm == null || !w.IsActive || w.WindowState == WindowState.Minimized) return;
-            object shown = Prop(vm, "GameStatusVisible");
-            if (!(shown is bool) || !(bool)shown) return;
+            object up = Prop(vm, "GameStatusVisible");
+            if (!(up is bool) || !(bool)up) return;
             try
             {
                 var starting = runStartingId != Guid.Empty ? api.Database.Games.Get(runStartingId) : null;
@@ -207,21 +207,42 @@ namespace KippixHelper
                 if (launchFront != null && launchFront.IsEnabled) return;   // (still held in front for a game that hasn't come up)
             }
             catch (Exception) { }
-            object details = Prop(vm, "GameDetailsVisible");
-            if (details is bool && (bool)details)
+            CloseGameStatusNow();
+        }
+
+        /// <summary>
+        /// (Suspend game) From the overlay's Suspend game (OverlayPlugin.CloseGameStatus): the game is held and Playnite has
+        /// come forward, its "is running" screen still up - that closes now, as its own Close button does, whatever
+        /// the Keep browsing switch says: back on the view before it, the highlight where it was. False when it wasn't
+        /// up. The same close the tick uses (DismissStatusScreen above).
+        /// </summary>
+        public bool CloseGameStatusNow()
+        {
+            try
             {
-                // started from the game page: back on the page, as Playnite itself does when a game stops (its Close command goes to the list)
-                var vis = vm.GetType().GetProperty("GameStatusVisible");
-                var foc = vm.GetType().GetProperty("GameDetailsFocused");
-                if (vis == null || foc == null || !vis.CanWrite || !foc.CanWrite) return;
-                vis.SetValue(vm, false, null);
-                foc.SetValue(vm, true, null);
-                logger.Info("Kippix: running: Playnite's status screen closed (back on the game page)");
-                return;
+                var w = Application.Current != null ? Application.Current.MainWindow : null;
+                object vm = w != null ? w.DataContext : null;
+                if (vm == null) return false;
+                object shown = Prop(vm, "GameStatusVisible");
+                if (!(shown is bool) || !(bool)shown) return false;
+                object details = Prop(vm, "GameDetailsVisible");
+                if (details is bool && (bool)details)
+                {
+                    // started from the game page: back on the page, as Playnite itself does when a game stops (its Close command goes to the list)
+                    var vis = vm.GetType().GetProperty("GameStatusVisible");
+                    var foc = vm.GetType().GetProperty("GameDetailsFocused");
+                    if (vis == null || foc == null || !vis.CanWrite || !foc.CanWrite) return false;
+                    vis.SetValue(vm, false, null);
+                    foc.SetValue(vm, true, null);
+                    logger.Info("Kippix: running: Playnite's status screen closed (back on the game page)");
+                    return true;
+                }
+                RunMainCommand("CloseGameStatusCommand");
+                logger.Info("Kippix: running: Playnite's status screen closed (back on the home screen)");
+                HighlightAfterStatus();
+                return true;
             }
-            RunMainCommand("CloseGameStatusCommand");
-            logger.Info("Kippix: running: Playnite's status screen closed (back on the home screen)");
-            HighlightAfterStatus();
+            catch (Exception ex) { logger.Warn("Kippix: running: status screen: " + ex.Message); return false; }
         }
 
         /// <summary>The status screen closed: Kippix's own highlight goes back where it was (Playnite only knows its own row).</summary>
@@ -266,6 +287,7 @@ namespace KippixHelper
         private void RunningListChanged()
         {
             Notify("DetPlaySwitches");   // the game page's Play button: "Switch to" for what's running
+            Notify("DetPlaySuspended");   // (Suspend game) ... and "Resume" for what's held
             if (!IsFullscreen || ui == null) return;
             bool rowOn = settings.RunKeepBrowsing || (settings.ExtraRows && ExtraKeys().Contains("running"));
             if (rowOn && ExtraRowsWanted) ui.BeginInvoke(new Action(RebuildExtraRows), DispatcherPriority.Background);
@@ -294,6 +316,7 @@ namespace KippixHelper
         /// <summary>
         /// The game page's game is one of those running (Keep browsing on): its Play button reads "Switch to" (Views/GameDetails.xaml)
         /// and pressing it brings the game's window to the front (DetSwitchKey, and RunningSwitchInstead behind it).
+        /// (Suspend game) a suspended one reads "Resume" instead (DetPlaySuspended), whatever the switch says.
         /// </summary>
         public bool DetPlaySwitches
         {
@@ -301,16 +324,30 @@ namespace KippixHelper
             {
                 if (!settings.RunKeepBrowsing || !Running.Any) return false;
                 var g = SelectedGameNow();
-                return g != null && Running.IsRunning(g.Id);
+                return g != null && Running.IsRunning(g.Id) && !KippixOverlay.GamePause.IsPaused(g.Id);
             }
         }
 
-        /// <summary>From GamePageKey: A (or Enter / Space) on the game page's Play button while it reads "Switch to". True: the press was ours.</summary>
+        /// <summary>
+        /// (Suspend game) The game page's game is held: its Play button reads "Resume" (Views/GameDetails.xaml), whatever
+        /// the Keep browsing switch says, and pressing it carries the game on (DetSwitchKey). False: the game isn't
+        /// suspended (a launch can go ahead as usual).
+        /// </summary>
+        public bool DetPlaySuspended
+        {
+            get
+            {
+                var g = SelectedGameNow();
+                return g != null && KippixOverlay.GamePause.IsPaused(g.Id);
+            }
+        }
+
+        /// <summary>From GamePageKey: A (or Enter / Space) on the game page's Play button while it reads "Switch to" or "Resume". True: the press was ours.</summary>
         private bool DetSwitchKey(KeyEventArgs e)
         {
             bool pad = e.GetType().Name == "GameControllerInputEventArgs";
             if (pad ? !IsPadButton(e, "A") : (e.Key != Key.Enter && e.Key != Key.Space)) return false;
-            if (!DetPlaySwitches) return false;
+            if (!DetPlaySwitches && !DetPlaySuspended) return false;
             var f = Keyboard.FocusedElement as FrameworkElement;
             if (f == null || f.Name != "PART_ButtonContext") return false;
             var g = SelectedGameNow();
@@ -324,10 +361,14 @@ namespace KippixHelper
         /// (Playnite thinks it stopped: an app it marks as stopped at once, pressed again from the game page, X on its card, the
         /// game menu). Its window is still there: true, the start is cancelled and the window comes to the front. No window to be
         /// found: false, it starts as usual (so a list that's behind can never keep a game from starting).
+        /// (Suspend game) a paused game is taken over whatever the Keep browsing switch says: starting it again would run it twice.
         /// </summary>
         public bool RunningSwitchInstead(Game g)
         {
-            if (g == null || !settings.RunKeepBrowsing) return false;
+            if (g == null) return false;
+            // (Suspend game) a paused game is always taken over (its window is there - it's only held), whatever the Keep
+            // browsing switch says: starting it again would run it twice
+            if (!settings.RunKeepBrowsing && !KippixOverlay.GamePause.IsPaused(g.Id)) return false;
             var entry = Running.Get(g.Id);
             if (entry == null) return false;
             if (Running.FindWindow(entry) == IntPtr.Zero)
@@ -362,6 +403,7 @@ namespace KippixHelper
             PlaySound("select");
             KippixShared.SafeWork.Queue(_ =>
             {
+                KippixOverlay.GamePause.Unpause(id);   // (Suspend game) it was only held: carries on first (nothing to do when it wasn't)
                 IntPtr h = Running.FindWindow(entry);
                 if (h == IntPtr.Zero)
                 {
@@ -390,6 +432,7 @@ namespace KippixHelper
             ShowCard(RunHeader, string.Format(Loc("LOC_KX_RunClosing", "Closing {0}"), entry.Name), "", "", null);
             KippixShared.SafeWork.Queue(_ =>
             {
+                KippixOverlay.GamePause.Unpause(id);   // (Suspend game) a held game can't answer "close"
                 var wins = Running.WindowsOf(entry, false);
                 if (wins.Count == 0) { IntPtr h = Running.FindWindow(entry); if (h != IntPtr.Zero) wins.Add(h); }
                 int asked = 0;

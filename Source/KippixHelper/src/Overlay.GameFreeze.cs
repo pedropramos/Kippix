@@ -51,6 +51,29 @@ namespace KippixOverlay
 
         public static bool IsFrozen { get { lock (gate) return frozenPid != 0; } }
 
+        /// <summary>(Suspend game) Is this the process the freeze holds right now? (Its hold can be handed over - see HandOver.)</summary>
+        public static bool Holds(uint pid)
+        {
+            lock (gate) return frozenPid != 0 && frozenPid == pid;
+        }
+
+        /// <summary>(Suspend game) The game is being suspended to stay that way (Overlay.GamePause.cs): the freeze lets
+        /// go of it without carrying it on, so the overlay closing doesn't resume it. Returns true when it was the
+        /// frozen one - its hold is the suspend's now, so the game isn't suspended again (a thread held twice over
+        /// needs two resumes, and one would leave it frozen).</summary>
+        public static bool HandOver(uint pid)
+        {
+            lock (gate)
+            {
+                if (frozenPid == 0 || frozenPid != pid) return false;
+                frozenPid = 0;
+                frozenName = null;
+            }
+            try { if (notePath != null && File.Exists(notePath)) File.Delete(notePath); } catch (Exception) { }
+            logger.Info("Kippix overlay: the freeze hands the game over to Suspend game");
+            return true;
+        }
+
         /// <summary>Where the frozen game's id is written down (the overlay's data folder). Lets go of one left from last time.</summary>
         public static void Init(string dataDir)
         {
@@ -101,6 +124,7 @@ namespace KippixOverlay
                 if (string.IsNullOrEmpty(name)) return;
                 string l = name.ToLowerInvariant();
                 if (l == "explorer" || l == "playnite.fullscreenapp" || l == "playnite.desktopapp" || l == "discord" || l == "steam" || l == "steamwebhelper") return;
+                if (GamePause.IsPausedPid(pid)) { logger.Info("Kippix overlay: not frozen (" + name + " is suspended: the suspension has it)"); return; }
                 if (mode == 1 && !IsEmulator(game, pid)) { logger.Info("Kippix overlay: not frozen (" + name + " isn't an emulator; Freeze the game: Emulators only)"); return; }
                 lock (gate)
                 {

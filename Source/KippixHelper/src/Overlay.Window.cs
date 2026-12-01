@@ -1346,7 +1346,7 @@ namespace KippixOverlay
             try
             {
                 if (plugin.RunningGame != null)
-                    session = "Session " + SessionClock(DateTime.Now - plugin.GameStartedAt);
+                    session = "Session " + SessionClock(TimeSpan.FromSeconds(plugin.SessionSeconds()));   // (Suspend game) without the time it was held for
             }
             catch (Exception) { }
             try { discord = plugin.DiscordBarText(); } catch (Exception) { }

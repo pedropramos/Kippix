@@ -420,6 +420,14 @@
                                                                 <Setter.Value><DataTemplate><TextBlock x:Name="KX_DetSwitchText" Text="{DynamicResource LOC_KX_RunSwitch}" /></DataTemplate></Setter.Value>
                                                             </Setter>
                                                         </DataTrigger>
+                                                        <!-- (Suspend game) a game that's held (Nyrna-style): the button reads "Resume", and pressing it carries the
+                                                             game on (only how the text is shown: its Content and Command stay Playnite's; the press is the helper's,
+                                                             ThemeApi.Running.cs DetSwitchKey) -->
+                                                        <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetPlaySuspended}" Value="True">
+                                                            <Setter Property="ContentTemplate">
+                                                                <Setter.Value><DataTemplate><TextBlock Text="{DynamicResource LOC_KX_RunResume}" /></DataTemplate></Setter.Value>
+                                                            </Setter>
+                                                        </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </ButtonEx.Style>
