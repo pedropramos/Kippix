@@ -20,7 +20,7 @@ $wpf = Join-Path $fw "WPF"
 # Playnite
 $candidates = @()
 if ($PlaynitePath) { $candidates += $PlaynitePath }
-$candidates += "$env:LOCALAPPDATA\Playnite", "$env:ProgramFiles\Playnite", "${env:ProgramFiles(x86)}\Playnite"
+$candidates += "$env:LOCALAPPDATA\Playnite", "$env:ProgramFiles\Playnite", "${env:ProgramFiles(x86)}\Playnite", "C:\Software\Playnite"
 $playnite = $null
 foreach ($c in $candidates) { if ($c -and (Test-Path (Join-Path $c "Playnite.SDK.dll"))) { $playnite = $c.TrimEnd('\'); break } }
 if (-not $playnite) { Fail "Couldn't find Playnite." }
