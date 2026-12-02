@@ -180,7 +180,7 @@ namespace KippixOverlay
                             if (plugin.GamePaused) { plugin.SwitchTo(target); return; }
                             PushConfirm("Switch to " + target.Name,
                                 name + " will be closed first. Any unsaved progress will be lost.",
-                                "\uE8AB", "Switch game", false, () => plugin.SwitchTo(target))
+                                "\uE8AB", "Switch game", false, () => plugin.SwitchTo(target));
                         }
                     });
                 }
