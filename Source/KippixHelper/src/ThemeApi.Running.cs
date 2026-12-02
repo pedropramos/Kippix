@@ -298,18 +298,26 @@ namespace KippixHelper
         private void RunningBadgesChanged()
         {
             foreach (var row in ExtraRowsList)
-                foreach (var t in row.Tiles) t.ShowRunning = settings.BadgeRunning && Running.IsRunning(t.GameId);
+                foreach (var t in row.Tiles)
+                {
+                    // (Suspend game) a held game shows the pause mark in place of the dot
+                    bool on = settings.BadgeRunning && Running.IsRunning(t.GameId);
+                    bool held = KippixOverlay.GamePause.IsPaused(t.GameId);
+                    t.ShowRunning = on && !held;
+                    t.ShowHeld = on && held;
+                }
             RefreshBadgesSoon();
         }
 
         /// <summary>
-        /// Where Kippix itself starts a game (A with "Skip the game page" on): it's running already, so its window comes to the
-        /// front instead (Playnite would do nothing at all: it never starts a game twice). False: not running, start it.
+        /// Where Kippix itself starts a game (A with "Skip the game page" on): it's going - or held - already, so its
+        /// window comes to the front instead (Playnite would do nothing at all: it never starts a game twice). False:
+        /// not running, start it.
         /// </summary>
         private bool TrySwitchInsteadOfPlay(Guid id)
         {
             if (id == Guid.Empty || !Running.IsRunning(id)) return false;
-            logger.Info("Kippix: running: play on a game that's already running: switching to it");
+            logger.Info("Kippix: running: play on a game that's going or held already: switching to it");
             return RunningSwitchTo(id);
         }
 
@@ -361,12 +369,12 @@ namespace KippixHelper
         /// (Playnite thinks it stopped: an app it marks as stopped at once, pressed again from the game page, X on its card, the
         /// game menu). Its window is still there: true, the start is cancelled and the window comes to the front. No window to be
         /// found: false, it starts as usual (so a list that's behind can never keep a game from starting).
-        /// (Suspend game) a paused game is taken over whatever the Keep browsing switch says: starting it again would run it twice.
+        /// (Suspend game) a held game is taken over whatever the Keep browsing switch says: starting it again would run it twice.
         /// </summary>
         public bool RunningSwitchInstead(Game g)
         {
             if (g == null) return false;
-            // (Suspend game) a paused game is always taken over (its window is there - it's only held), whatever the Keep
+            // (Suspend game) a held game is always taken over (its window is there - it's only held), whatever the Keep
             // browsing switch says: starting it again would run it twice
             if (!settings.RunKeepBrowsing && !KippixOverlay.GamePause.IsPaused(g.Id)) return false;
             var entry = Running.Get(g.Id);

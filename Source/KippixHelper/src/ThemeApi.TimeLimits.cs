@@ -349,6 +349,8 @@ namespace KippixHelper
             int own = Process.GetCurrentProcess().Id;
             KippixShared.SafeWork.Queue(_ =>
             {
+                // (Suspend game) a held game can't answer a close request: it carries on first
+                try { KippixOverlay.GamePause.Unpause(gameId); } catch (Exception) { }
                 int asked = 0;
                 try
                 {

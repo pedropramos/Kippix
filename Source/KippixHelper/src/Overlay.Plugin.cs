@@ -217,8 +217,8 @@ namespace KippixOverlay
             // only once everything above is up: the theme's link and the game events rely on it
             Started = true;
             GameFreeze.Init(GetPluginUserDataPath());   // (1.0.4) a game left frozen last time carries on
-            // (Suspend game) a couple of seconds in, once the theme is listening: games still paused from last time are
-            // found again - still held, nothing about it redone - and shown as paused, with Play picking them up
+            // (Suspend game) a couple of seconds in, once the theme is listening: games still held from last time are
+            // found again - still held, nothing about it redone - and shown as held, with Play picking them up
             RunLater(() => GamePause.Init(this, GetPluginUserDataPath()), 2000);
             OverlayBridge.Plugin = this;
         }
@@ -639,6 +639,9 @@ namespace KippixOverlay
             if (pressed == 0) return;
             if (!IsTrigger(pressed, held)) return;
             if (Config.OnlyInFullscreen && PlayniteApi.ApplicationInfo.Mode != ApplicationMode.Fullscreen) return;
+            // (Suspend game) the window in front can belong to a different game than the overlay's - a held one's
+            // frozen window, another going game alt-tabbed to - and the overlay is about the game in front
+            AdoptForeground();
             // (Suspend game) the running game is held: the Guide button behaves as if no game was open - a press opens
             // nothing over Playnite (Play on its tile or the game page carries it on). Only the hold keeps its power
             // menu, the couch way to sleep the PC or close the held game.
@@ -856,7 +859,7 @@ namespace KippixOverlay
                 Guid rid = RunningGame != null ? RunningGame.Id : Guid.Empty;
                 KippixShared.SafeWork.Queue(_ =>
                 {
-                    try { if (rid != Guid.Empty) GamePause.Unpause(rid); } catch (Exception) { }   // (Suspend game) a paused game carries on first
+                    try { if (rid != Guid.Empty) GamePause.Unpause(rid); } catch (Exception) { }   // (Suspend game) a held game carries on first
                     try { Native.ForceForeground(gw); } catch (Exception) { }
                     if (afterFocus != null) RunLater(afterFocus, delayMs);
                 });
@@ -932,7 +935,7 @@ namespace KippixOverlay
         }
 
         /// <summary>
-        /// (Suspend game) A game still paused from last time, found again as Playnite started: the overlay carries on
+        /// (Suspend game) A game still held from last time, found again as Playnite started: the overlay carries on
         /// with it as its game, so Guide, Resume game and Close game all work over it.
         /// </summary>
         internal void AdoptPaused(Game game, KippixHelper.RunningEntry entry)
@@ -942,7 +945,7 @@ namespace KippixOverlay
             GameStartedAt = DateTime.Now;
             GameWindow = IntPtr.Zero;
             installDirCache = null;
-            logger.Info("Kippix overlay: the overlay carries on with " + game.Name + " (still paused from last time)");
+            logger.Info("Kippix overlay: the overlay carries on with " + game.Name + " (still held from last time)");
             KippixShared.SafeWork.Queue(_ =>
             {
                 try
@@ -974,6 +977,37 @@ namespace KippixOverlay
                 logger.Info("Kippix overlay: the overlay carries on with " + g.Name + " (carried on from Playnite)");
             }
             catch (Exception ex) { LogError(ex, "Carried-on game failed"); }
+        }
+
+        /// <summary>
+        /// (Suspend game) At the Guide button: the window in front can belong to a different game than the overlay's -
+        /// a held one's frozen window, or another going game alt-tabbed to - and the overlay is about the game in
+        /// front. Only remembered windows are compared: nothing is searched for.
+        /// </summary>
+        private void AdoptForeground()
+        {
+            try
+            {
+                IntPtr fg = Native.GetForegroundWindow();
+                if (fg == IntPtr.Zero) return;
+                if (RunningGame != null && GameWindow == fg) return;   // (the usual case: the overlay's game is in front)
+                var all = KippixHelper.Running.Snapshot();
+                for (int i = all.Count - 1; i >= 0; i--)   // (newest first)
+                {
+                    var e = all[i];
+                    if (e.Window != fg) continue;
+                    if (RunningGame != null && RunningGame.Id == e.Id) { GameWindow = fg; return; }   // (the overlay's game, its window just wasn't noted)
+                    var game = PlayniteApi.Database.Games.Get(e.Id);
+                    if (game == null) return;
+                    RunningGame = game;
+                    GameStartedAt = e.Started;
+                    GameWindow = fg;
+                    installDirCache = null;
+                    logger.Info("Kippix overlay: the window in front is " + e.Name + ": the overlay is about it");
+                    return;
+                }
+            }
+            catch (Exception) { }
         }
 
         private void CloseOverlayThen(Action uiAction)

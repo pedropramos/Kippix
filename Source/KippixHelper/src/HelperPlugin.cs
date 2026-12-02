@@ -169,7 +169,7 @@ namespace KippixHelper
                     if (g == null) return;
                     if (g.Playtime > pausedSec) g.Playtime -= pausedSec; else g.Playtime = 0;
                     PlayniteApi.Database.Games.Update(g);
-                    logger.Info("Kippix: play time: " + (pausedSec / 60) + " min that " + g.Name + " was paused for, taken off");
+                    logger.Info("Kippix: play time: " + (pausedSec / 60) + " min that " + g.Name + " was held for, taken off");
                 }
                 catch (Exception ex) { logger.Warn("Kippix: play time: " + ex.Message); }
             }) { IsBackground = true }.Start();

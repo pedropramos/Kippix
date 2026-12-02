@@ -32,6 +32,9 @@ namespace KippixHelper
         private bool showRunning;
         /// <summary>(issue #11) Running now: a green dot.</summary>
         public bool ShowRunning { get { return showRunning; } set { Set(ref showRunning, value, "ShowRunning"); } }
+        private bool showHeld;
+        /// <summary>(Suspend game) held: an amber pause mark in place of the green dot.</summary>
+        public bool ShowHeld { get { return showHeld; } set { Set(ref showHeld, value, "ShowHeld"); } }
         public string AchText { get; set; }
         public bool ShowAch { get { return !string.IsNullOrEmpty(AchText); } }
         public string HltbText { get; set; }
@@ -709,7 +712,8 @@ namespace KippixHelper
                 GameId = g.Id, Name = g.Name, Width = w, Height = h,
                 CoverFile = ShuffledCover(g, !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.CoverImage) : g.CoverImage),
                 ShowInstalled = settings.BadgeInstalled && g.IsInstalled,
-                ShowRunning = settings.BadgeRunning && Running.IsRunning(g.Id),
+                ShowRunning = settings.BadgeRunning && Running.IsRunning(g.Id) && !KippixOverlay.GamePause.IsPaused(g.Id),
+                ShowHeld = settings.BadgeRunning && Running.IsRunning(g.Id) && KippixOverlay.GamePause.IsPaused(g.Id),
                 ShowNew = settings.BadgeNew && IsNewGame(g),
                 AchText = settings.BadgeAch ? AchBadgeText(g.Id) : null,
                 HltbText = settings.BadgeHltb ? HltbBadgeText(g.Id, false) : null

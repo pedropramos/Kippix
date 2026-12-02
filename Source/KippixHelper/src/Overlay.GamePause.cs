@@ -11,7 +11,7 @@ using Playnite.SDK.Models;
 
 namespace KippixOverlay
 {
-    /// <summary>One paused game: what was held, and how long for.</summary>
+    /// <summary>One held game: what's held, and how long for.</summary>
     internal class PausedGame
     {
         public Guid GameId;
@@ -27,8 +27,8 @@ namespace KippixOverlay
         /// <summary>Closed spans so far (the open one comes on top of this).</summary>
         public double PausedSec;
         /// <summary>
-        /// Playnite is counting this game's play time (it started it in this run of Playnite), so paused seconds are
-        /// charged against it. A game found still paused after a restart isn't owned: no one is counting it.
+        /// Playnite is counting this game's play time (it started it in this run of Playnite), so held seconds are
+        /// charged against it. A game found still held after a restart isn't owned: no one is counting it.
         /// </summary>
         public bool Owned;
     }
@@ -40,7 +40,9 @@ namespace KippixOverlay
     /// so nothing about it is redone). A suspended game's tile says SUSPENDED instead of the RUNNING pill, and every
     /// way back into it (the overlay's Resume game, Play on the tile or the game page, the Running now row) carries
     /// it on. Suspended seconds don't count as play time: the session display stands still while the game is held,
-    /// and Playnite's own total is put right after the game stops (HelperPlugin.FinishStopped).
+    /// and Playnite's own total is put right after the game stops (HelperPlugin.FinishStopped). In here the state
+    /// words say held; the identifiers keep the pause family (IsPaused, PausedSec) from when this feature started
+    /// out as "Pause game" - the menu and the pill say Suspend.
     /// </summary>
     internal static class GamePause
     {
@@ -52,7 +54,7 @@ namespace KippixOverlay
         private static string notePath;
         private static Timer watch;
 
-        /// <summary>Raised (any thread) when a game is paused or unpaused, or found again at start-up: the theme's
+        /// <summary>Raised (any thread) when a game is held or carried on, or found again at start-up: the theme's
         /// badge and its Running now row follow along (ThemeApi.InitHomeRows).</summary>
         public static event Action Changed;
 
@@ -92,7 +94,7 @@ namespace KippixOverlay
             }
         }
 
-        /// <summary>Playnite started this game (OnGameStarted): it counts the game's play time, so paused seconds are charged against it.</summary>
+        /// <summary>Playnite started this game (OnGameStarted): it counts the game's play time, so held seconds are charged against it.</summary>
         public static void MarkSession(Guid gameId)
         {
             if (gameId == Guid.Empty) return;
@@ -114,7 +116,7 @@ namespace KippixOverlay
 
         /// <summary>
         /// From the game's stop path: the seconds the game was held for that Playnite counted, 0 when Playnite wasn't
-        /// the one counting it (a paused game found again after a restart). One-shot: a stop held back for a
+        /// the one counting it (a held game found again after a restart). One-shot: a stop held back for a
         /// launcher's hand-over can't be charged twice.
         /// </summary>
         public static ulong Finalize(Guid gameId)
@@ -141,7 +143,7 @@ namespace KippixOverlay
         }
 
         // =====================================================================
-        // Pausing and unpausing
+        // Holding and carrying on
         // =====================================================================
 
         [DllImport("ntdll.dll")] private static extern int NtSuspendProcess(IntPtr handle);
@@ -153,7 +155,7 @@ namespace KippixOverlay
         /// <summary>
         /// Holds the game (Nyrna's way): itself and everything it started. The overlay then closes and Playnite comes
         /// forward (the caller's doing), and the game's processes stay held whatever else happens, until something
-        /// carries it on. When the overlay's own freeze already holds the game, its hold becomes the pause's - the game
+        /// carries it on. When the overlay's own freeze already holds the game, its hold becomes the suspend's - the game
         /// isn't suspended again (a thread held twice over needs two resumes, and one would leave it frozen).
         /// </summary>
         public static bool Pause(Game game, uint pid, uint ownPid)
@@ -182,7 +184,7 @@ namespace KippixOverlay
                 bool all = true;
                 for (int i = 0; i < pids.Count - 1; i++)
                 {
-                    // (a helper that won't be held - an anti-cheat, an elevated tool - doesn't stop the pause)
+                    // (a helper that won't be held - an anti-cheat, an elevated tool - doesn't stop the hold)
                     if (SuspendPid(pids[i])) held.Add(pids[i]);
                     else all = false;
                 }
@@ -191,7 +193,7 @@ namespace KippixOverlay
                     if (!SuspendPid(pids[pids.Count - 1]))
                     {
                         foreach (uint h in held) ResumePid(h);   // (put back what was held)
-                        logger.Info("Kippix overlay: couldn't pause " + exe + " (it runs as administrator?)");
+                        logger.Info("Kippix overlay: couldn't suspend " + exe + " (it runs as administrator?)");
                         return false;
                     }
                     held.Add(pids[pids.Count - 1]);
@@ -200,12 +202,12 @@ namespace KippixOverlay
                 lock (gate)
                 {
                     var old = paused.FirstOrDefault(x => x.GameId == game.Id);
-                    if (old != null) { e.PausedSec = old.PausedSec; e.Owned = old.Owned; }   // (paused again before the game stopped: what was already charged counts)
+                    if (old != null) { e.PausedSec = old.PausedSec; e.Owned = old.Owned; }   // (held again before the game stopped: what was already charged counts)
                     if (sessionOwned.Contains(game.Id)) e.Owned = true;
                     paused.RemoveAll(x => x.GameId == game.Id);
                     paused.Add(e);
                 }
-                // only now does the freeze let go, without carrying the game on: its hold is the pause's, so the
+                // only now does the freeze let go, without carrying the game on: its hold is the suspend's, so the
                 // overlay closing doesn't resume it
                 GameFreeze.HandOver(pid);
                 SaveNote();
@@ -215,13 +217,13 @@ namespace KippixOverlay
             }
             catch (Exception ex)
             {
-                foreach (uint h in held) ResumePid(h);   // (nothing half-held: a failed pause leaves the game as it was)
-                logger.Warn("Kippix overlay: pause: " + ex.Message);
+                foreach (uint h in held) ResumePid(h);   // (nothing half-held: a failed suspend leaves the game as it was)
+                logger.Warn("Kippix overlay: suspend: " + ex.Message);
                 return false;
             }
         }
 
-        /// <summary>The game carries on (safe any time: nothing paused, or already going, it just returns).</summary>
+        /// <summary>The game carries on (safe any time: nothing held, or already going, it just returns).</summary>
         public static bool Unpause(Guid gameId)
         {
             PausedGame e;
@@ -238,12 +240,12 @@ namespace KippixOverlay
             // it's checked, and resumed again while it's still held: Nyrna's own way of telling, its IsProcessSuspended)
             for (int tries = 0; tries < 2 && StillHeld(e.MainPid); tries++) ResumePid(e.MainPid);
             SaveNote();
-            logger.Info("Kippix overlay: " + e.Name + " carries on (paused for " + (int)e.PausedSec + " s so far)");
+            logger.Info("Kippix overlay: " + e.Name + " carries on (held for " + (int)e.PausedSec + " s so far)");
             RaiseChanged();
             return true;
         }
 
-        /// <summary>Something is about to be done to a process (its windows asked to close): let it go first if it's a paused game's.</summary>
+        /// <summary>Something is about to be done to a process (its windows asked to close): let it go first if it's a held game's.</summary>
         public static void UnpauseIf(uint pid)
         {
             if (pid == 0) return;
@@ -336,8 +338,8 @@ namespace KippixOverlay
 
         /// <summary>
         /// Called once Playnite is up (a couple of seconds in, so the theme is listening): the games that were still
-        /// paused when Playnite closed are found again - still held, nothing about it redone - and shown as paused
-        /// (their tile, the Running now row), with Play picking them up. A game whose process has gone is dropped.
+        /// held when Playnite closed are found again - still held, nothing about it redone - and shown as held (their
+        /// tile says SUSPENDED, the Running now row), with Play picking them up. A game whose process has gone is dropped.
         /// </summary>
         public static void Init(OverlayPlugin owner, string dataDir)
         {
@@ -359,7 +361,7 @@ namespace KippixOverlay
                     string exe = s.TryGetValue("Exe", out o) ? Convert.ToString(o) : "";
                     if (!PidAlive(pid, exe))
                     {
-                        logger.Info("Kippix overlay: a game paused when Playnite closed (process " + pid + ") has gone: dropped");
+                        logger.Info("Kippix overlay: a game held when Playnite closed (process " + pid + ") has gone: dropped");
                         continue;
                     }
                     var game = owner.PlayniteApi.Database.Games.Get(id);
@@ -384,14 +386,14 @@ namespace KippixOverlay
                     lastGame = game;
                     lastEntry = KippixHelper.Running.Get(id);
                 }
-                catch (Exception ex) { logger.Warn("Kippix overlay: paused games note: " + ex.Message); }
+                catch (Exception ex) { logger.Warn("Kippix overlay: held games note: " + ex.Message); }
             }
             SaveNote();   // (the ones found again, alone)
             if (found > 0)
             {
                 WatchOn();
                 if (lastGame != null && lastEntry != null) owner.AdoptPaused(lastGame, lastEntry);
-                logger.Info("Kippix overlay: " + found + " game(s) still paused from last time: Play picks them up");
+                logger.Info("Kippix overlay: " + found + " game(s) still held from last time: Play picks them up");
                 RaiseChanged();
             }
         }
@@ -403,7 +405,9 @@ namespace KippixOverlay
         }
 
         /// <summary>
-        /// Every few seconds: a paused game Playnite didn't start (found again after a restart) has gone - nothing
+        /// Every few seconds. First: a game held on our books that's going in reality - something carried it on
+        /// behind our back (Nyrna, Task Manager's Resume) - has its books put right, so the badge and the play time
+        /// follow the truth. Then: a held game Playnite didn't start (found again after a restart) has gone - nothing
         /// else will ever say it stopped, so its entry is cleared (the ones Playnite started are cleared by the
         /// game's own stop, which is on its way).
         /// </summary>
@@ -417,6 +421,21 @@ namespace KippixOverlay
         {
             try
             {
+                List<PausedGame> all;
+                lock (gate) all = paused.ToList();
+                foreach (var e in all)
+                {
+                    if (e.PausedAt == DateTime.MinValue || !PidAlive(e.MainPid, e.Exe) || StillHeld(e.MainPid)) continue;
+                    lock (gate)
+                    {
+                        if (!paused.Contains(e) || e.PausedAt == DateTime.MinValue) continue;
+                        e.PausedSec += Math.Max(0, (DateTime.Now - e.PausedAt).TotalSeconds);
+                        e.PausedAt = DateTime.MinValue;
+                    }
+                    SaveNote();
+                    RaiseChanged();
+                    logger.Info("Kippix overlay: " + e.Name + " is going again (carried on outside of Kippix): shown as running");
+                }
                 List<PausedGame> look;
                 lock (gate) look = paused.Where(x => !x.Owned).ToList();
                 foreach (var e in look)
@@ -426,10 +445,10 @@ namespace KippixOverlay
                     KippixHelper.Running.Remove(e.GameId);
                     SaveNote();
                     RaiseChanged();
-                    logger.Info("Kippix overlay: " + e.Name + " (paused) has gone: cleared");
+                    logger.Info("Kippix overlay: " + e.Name + " (held) has gone: cleared");
                 }
             }
-            catch (Exception ex) { logger.Warn("Kippix overlay: paused games: " + ex.Message); }
+            catch (Exception ex) { logger.Warn("Kippix overlay: held games: " + ex.Message); }
         }
 
         private static bool PidAlive(uint pid, string exe)
@@ -450,7 +469,7 @@ namespace KippixOverlay
         }
 
         // =====================================================================
-        // The note: which games are paused, so they're found again after a restart
+        // The note: which games are held, so they're found again after a restart
         // =====================================================================
 
         private static void SaveNote()
@@ -474,7 +493,7 @@ namespace KippixOverlay
                 File.WriteAllText(tmp, js.Serialize(list));
                 if (File.Exists(notePath)) File.Replace(tmp, notePath, null); else File.Move(tmp, notePath);
             }
-            catch (Exception ex) { logger.Warn("Kippix overlay: paused games note: " + ex.Message); }
+            catch (Exception ex) { logger.Warn("Kippix overlay: held games note: " + ex.Message); }
         }
 
         private static List<Dictionary<string, object>> LoadNote()
@@ -488,7 +507,7 @@ namespace KippixOverlay
             }
             catch (Exception ex)
             {
-                logger.Warn("Kippix overlay: paused games note: " + ex.Message);
+                logger.Warn("Kippix overlay: held games note: " + ex.Message);
                 try { if (notePath != null) { File.Copy(notePath, notePath + ".unreadable", true); File.Delete(notePath); } } catch (Exception) { }
                 return null;
             }
