@@ -413,6 +413,10 @@ namespace KippixHelper
                 }
                 logger.Info("Kippix: running: switch to " + entry.Name + ": window 0x" + h.ToInt64().ToString("X"));
                 KippixOverlay.Native.ForceForeground(h);
+                // (Suspend game) the game in front is the overlay's game now - Guide over it is about it. Without
+                // this the overlay would go on with the last game Playnite started (say, a held one), offering its
+                // Resume game row over a different game that's going.
+                try { var op = KippixOverlay.OverlayBridge.Plugin; if (op != null) op.AdoptResumed(id, h, entry.Started); } catch (Exception) { }
             });
             return true;
         }

@@ -955,6 +955,27 @@ namespace KippixOverlay
             });
         }
 
+        /// <summary>
+        /// (Suspend game) A game was carried on from Playnite - Play on a held game's tile, the game page's Resume,
+        /// the Running now row (ThemeApi.RunningSwitchTo): it's the game in front now, and the overlay's game follows,
+        /// so Guide over it is about it (Now playing, its session, Suspend game, Close game). Play on a held game
+        /// never goes through Playnite's own start, so nobody else tells the overlay.
+        /// </summary>
+        internal void AdoptResumed(Guid gameId, IntPtr window, DateTime started)
+        {
+            try
+            {
+                var g = PlayniteApi.Database.Games.Get(gameId);
+                if (g == null || window == IntPtr.Zero) return;
+                RunningGame = g;
+                GameStartedAt = started;   // (the whole session: the held seconds come off the session line on their own)
+                GameWindow = window;
+                installDirCache = null;
+                logger.Info("Kippix overlay: the overlay carries on with " + g.Name + " (carried on from Playnite)");
+            }
+            catch (Exception ex) { LogError(ex, "Carried-on game failed"); }
+        }
+
         private void CloseOverlayThen(Action uiAction)
         {
             CloseCompose();
