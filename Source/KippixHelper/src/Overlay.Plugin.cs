@@ -118,12 +118,10 @@ namespace KippixOverlay
                     try
                     {
                         bool pending = guideOpenPending;
-                        bool wasSuspended = guidePendingSuspended;   // (Suspend game) a press with the game held opens nothing
                         guideOpenPending = false;
-                        guidePendingSuspended = false;
                         if ((lastHeld & Btn.Guide) == 0 || RunningGame == null || powerMenu != null || !Config.HoldGuidePower)
                         {
-                            if (pending && !wasSuspended && powerMenu == null) OpenOverlay(0);   // (the let-go was missed: it was a press)
+                            if (pending && powerMenu == null) OpenOverlay(0);   // (the let-go was missed: it was a press)
                             return;
                         }
                         ShowPowerMenu();
@@ -587,14 +585,9 @@ namespace KippixOverlay
             // (0.99.50) Guide in a game: a press (let go within 1.5 s) opens the overlay, a hold the power menu (nothing opens first)
             if (guideOpenPending && (released & Btn.Guide) != 0)
             {
-                bool wasSuspended = guidePendingSuspended;
                 guideOpenPending = false;
-                guidePendingSuspended = false;
                 guideUpAt = DateTime.UtcNow;
                 if (guideHoldTimer != null) guideHoldTimer.Stop();
-                // (Suspend game) a quick press over Playnite with the game held: nothing opens (as if no game was).
-                // The hold became the power menu already, before the let-go.
-                if (wasSuspended) { logger.Info("Kippix overlay: Guide pressed with the game suspended: nothing opened"); return; }
                 OpenOverlay(0);
                 return;
             }
@@ -642,9 +635,9 @@ namespace KippixOverlay
             // (Suspend game) the window in front can belong to a different game than the overlay's - a held one's
             // frozen window, another going game alt-tabbed to - and the overlay is about the game in front
             AdoptForeground();
-            // (Suspend game) the running game is held: the Guide button behaves as if no game was open - a press opens
-            // nothing over Playnite (Play on its tile or the game page carries it on). Only the hold keeps its power
-            // menu, the couch way to sleep the PC or close the held game.
+            // (Suspend game) the running game is held: the Guide button behaves exactly as with no game running -
+            // nothing at all over Playnite, tap or hold (Play on the tile or the game page carries it on). The
+            // overlay still opens over the held game's own full-screen window, as with any window then.
             bool suspended = GamePaused;
             if (RunningGame == null || suspended)
             {
@@ -653,17 +646,8 @@ namespace KippixOverlay
                 IntPtr fg = Native.GetForegroundWindow();
                 if (!LooksLikeGameWindow(fg))
                 {
-                    if (suspended && (pressed & Btn.Guide) != 0 && Config.TriggerMode != 1 && Config.HoldGuidePower)
-                    {
-                        // the hold can still become the power menu: only the press must come to nothing
-                        guideOpenPending = true;
-                        guidePendingSuspended = true;
-                        guideDownAt = DateTime.UtcNow;
-                        StartGuideHold();
-                        return;
-                    }
                     logger.Info(suspended
-                        ? "Kippix overlay: not opened (its game is suspended: the Guide button acts as if no game was open)"
+                        ? "Kippix overlay: not opened (its game is suspended: the Guide button acts as if no game is running)"
                         : "Kippix overlay: not opened (no game running, nothing full screen in front)");
                     return;
                 }
@@ -673,7 +657,6 @@ namespace KippixOverlay
             {
                 // (0.99.50) wait for the let-go: a press opens the overlay, a hold the power menu
                 guideOpenPending = true;
-                guidePendingSuspended = false;
                 guideDownAt = DateTime.UtcNow;
                 StartGuideHold();
                 return;
@@ -681,8 +664,6 @@ namespace KippixOverlay
             OpenOverlay(0);
         }
         private bool guideOpenPending;
-        /// <summary>(Suspend game) that Guide press was made with the game held, over Playnite: its let-go opens nothing.</summary>
-        private bool guidePendingSuspended;
         private DateTime overlayReadyAt = DateTime.MinValue;
         private DateTime guideDownAt = DateTime.MinValue, guideUpAt = DateTime.MinValue;
 

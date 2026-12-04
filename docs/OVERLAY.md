@@ -21,10 +21,11 @@ screenshots and clips, sound, Discord, PC stats and power options, all with the 
 
 Close it the same way, with **B** on the first page (Home's **Resume game** row also goes back to the game).
 
-While a game is **suspended**, a Guide tap in Playnite behaves as if no game was running (nothing opens); over the
-held game's own window it still opens. Which buttons open it is your choice (Guide, View + Menu, or either; either is
-the default). **Holding** the Guide button for about 1.5 seconds opens a small menu to power off or hibernate instead
-(it closes the game first - held ones are carried on to be closed); you can switch this off.
+While a game is **suspended**, the Guide button behaves in Playnite exactly as with no game running: nothing at all,
+tap or hold. Over the held game's own window the overlay still opens, and holding Guide there still gets the menu
+below. Which buttons open it is your choice (Guide, View + Menu, or either; either is the default). **Holding** the
+Guide button for about 1.5 seconds opens a small menu to power off or hibernate instead (it closes the game first -
+held ones are carried on to be closed); you can switch this off.
 
 Works with Xbox and other XInput controllers (including anything Steam Input or DS4Windows presents as one), DualSense,
 DualSense Edge and DualShock 4 (USB and Bluetooth), and the Steam Controller and Steam Deck.
