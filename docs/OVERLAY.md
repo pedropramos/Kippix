@@ -19,11 +19,13 @@ screenshots and clips, sound, Discord, PC stats and power options, all with the 
 | **Keyboard** | **Ctrl + Shift + O** |
 | **Steam Controller / Steam Deck** | The Steam button (Steam may open its own overlay as well; you can also map any button to Ctrl + Shift + O in Steam Input) |
 
-Close it the same way, with **Resume game**, or with **B** on the first page.
+Close it the same way, with **B** on the first page (Home's **Resume game** row also goes back to the game).
 
-Which buttons open it is your choice (Guide, View + Menu, or either; either is the default). **Holding** the Guide button
-for about 1.5 seconds opens a small menu to power off or hibernate instead (it closes the game first); you can switch this
-off.
+While a game is **suspended**, the Guide button behaves in Playnite exactly as with no game running: nothing at all,
+tap or hold. Over the held game's own window the overlay still opens, and holding Guide there still gets the menu
+below. Which buttons open it is your choice (Guide, View + Menu, or either; either is the default). **Holding** the
+Guide button for about 1.5 seconds opens a small menu to power off or hibernate instead (it closes the game first -
+held ones are carried on to be closed); you can switch this off.
 
 Works with Xbox and other XInput controllers (including anything Steam Input or DS4Windows presents as one), DualSense,
 DualSense Edge and DualShock 4 (USB and Bluetooth), and the Steam Controller and Steam Deck.
@@ -44,8 +46,9 @@ Choose in the overlay's settings, under **When the overlay opens**:
 - **Automatic**: online and MMO games keep running; everything else pauses. A game counts as online when Playnite lists a
   feature or genre with "online", "MMO" or "Massively Multiplayer".
 
-The overlay never pauses, suspends, injects into or reads the game itself, and it's left out of your screenshots and
-recordings.
+The overlay never injects into or reads the game itself. The only things that ever touch the game's processes are
+**Suspend game** and the optional *Freeze while the overlay is open* (Overlay settings › Game): both hold the game the
+way Nyrna does - Windows' own suspend, nothing injected - and it's left out of your screenshots and recordings.
 
 ---
 
@@ -57,11 +60,17 @@ Four tabs.
 
 - **Now playing**: total play time and this session's, achievement progress, *How long to beat* times and your story
   progress.
-- **Resume game**, **Open Playnite**, **Close game** (asks first; it asks the game to close, as its own close button would).
+- **Suspend game** (Nyrna-style): the game's processes are held - no CPU, no sound - and you're back in Playnite on
+  the view before its "is running" screen. Its tile says **SUSPENDED**, its session clock stands still, and the time
+  it's held doesn't count as play time. While it's held this row reads **Resume game**, which carries it on and goes
+  back to it - as does **Play** on its tile, the game page's **Resume**, or the Running now row. A held game survives
+  closing Playnite: it's found again, still held, next time.
+- **Open Playnite**, **Close game** (asks first; it asks the game to close, as its own close button would).
 - **Achievements** (see below).
 - **Keyboard**: an on-screen keyboard that types into the game.
 - **Take a screenshot** and **Save recent gameplay** (see below).
-- **Switch to**: your five most recent games (the current one is closed first).
+- **Switch to**: your five most recent games. A game that's going is closed first (it asks); one that's only held
+  stays that way in the background - any number of games can be held at once.
 
 ### Party (Discord)
 

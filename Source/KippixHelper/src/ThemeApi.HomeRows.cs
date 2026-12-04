@@ -32,6 +32,9 @@ namespace KippixHelper
         private bool showRunning;
         /// <summary>(issue #11) Running now: a green dot.</summary>
         public bool ShowRunning { get { return showRunning; } set { Set(ref showRunning, value, "ShowRunning"); } }
+        private bool showHeld;
+        /// <summary>(Suspend game) held: an amber pause mark in place of the green dot.</summary>
+        public bool ShowHeld { get { return showHeld; } set { Set(ref showHeld, value, "ShowHeld"); } }
         public string AchText { get; set; }
         public bool ShowAch { get { return !string.IsNullOrEmpty(AchText); } }
         public string HltbText { get; set; }
@@ -82,6 +85,7 @@ namespace KippixHelper
             ExtraRowsList = new ObservableCollection<ExtraRow>();
             ExtraRowChoices = new ObservableCollection<PickRow>();
             Running.Changed += () => OnUi(RunningListChanged);   // (issue #11) the Running now row follows what's running
+            KippixOverlay.GamePause.Changed += () => OnUi(RunningListChanged);   // (Suspend game) the badge and the row follow what's paused
             CycleHomeLayoutCommand = new RelayCommand(_ =>
             {
                 if (boardEditing) BoardEndEdit(false);
@@ -708,7 +712,8 @@ namespace KippixHelper
                 GameId = g.Id, Name = g.Name, Width = w, Height = h,
                 CoverFile = ShuffledCover(g, !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.CoverImage) : g.CoverImage),
                 ShowInstalled = settings.BadgeInstalled && g.IsInstalled,
-                ShowRunning = settings.BadgeRunning && Running.IsRunning(g.Id),
+                ShowRunning = settings.BadgeRunning && Running.IsRunning(g.Id) && !KippixOverlay.GamePause.IsPaused(g.Id),
+                ShowHeld = settings.BadgeRunning && Running.IsRunning(g.Id) && KippixOverlay.GamePause.IsPaused(g.Id),
                 ShowNew = settings.BadgeNew && IsNewGame(g),
                 AchText = settings.BadgeAch ? AchBadgeText(g.Id) : null,
                 HltbText = settings.BadgeHltb ? HltbBadgeText(g.Id, false) : null
@@ -1253,9 +1258,14 @@ namespace KippixHelper
             SetBadge(c, "KX_BadgeHltb", h != null, "KX_BadgeHltbText", h);
             SetBadge(c, "KX_BadgeSlot", settings.SlotPinBadge && id != Guid.Empty && SlotOf(id) > 0, null, null);
             // (issue #11) "Running": Playnite's own IsRunning shows it in the theme; what only Kippix's list knows is running (an app
-            // Playnite marks as stopped at once) is said here, on the pill's Tag (a card used again for another game: taken off)
+            // Playnite marks as stopped at once) is said here, on the pill's Tag (a card used again for another game: taken off).
+            // (Suspend game) a suspended one says "paused" instead: the pill turns amber and reads SUSPENDED (the
+            // template's own trigger), and shows even when Playnite itself doesn't know the game is running (found
+            // again, still held, after a restart)
             var run = UiTools.FindByName(c, "KX_BadgeRunning");
-            object runTag = settings.BadgeRunning && id != Guid.Empty && Running.IsRunning(id) ? "on" : null;
+            object runTag = null;
+            if (settings.BadgeRunning && id != Guid.Empty && Running.IsRunning(id))
+                runTag = KippixOverlay.GamePause.IsPaused(id) ? "paused" : "on";
             if (run != null && !Equals(run.Tag, runTag)) run.Tag = runTag;
             BadgeCardExtras(c, any ? g : null);   // (r12) feature icons and store pill (ThemeApi.Badges.cs)
         }

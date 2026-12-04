@@ -370,7 +370,7 @@ namespace KippixHelper
         private static readonly IntPtr InvalidHandle = new IntPtr(-1);
 
         /// <summary>Every program running now and the one that started it.</summary>
-        private static Dictionary<uint, uint> ProcessParents()
+        internal static Dictionary<uint, uint> ProcessParents()
         {
             var map = new Dictionary<uint, uint>();
             IntPtr snap = CreateToolhelp32Snapshot(0x2, 0);   // TH32CS_SNAPPROCESS

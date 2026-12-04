@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Playnite.SDK;
 using Playnite.SDK.Events;
 using Playnite.SDK.Plugins;
@@ -35,6 +36,7 @@ namespace KippixHelper
             Overlay = new KippixOverlay.OverlayPlugin(api);
             KippixOverlay.OverlayPlugin.MoreAchievements = id => Theme.AchievementsForOverlay(id);
             KippixOverlay.OverlayPlugin.CaptureSaved = (file, game) => Theme.RecordCapture(file, game);
+            KippixOverlay.OverlayPlugin.CloseGameStatus = () => { try { Theme.CloseGameStatusNow(); } catch (Exception) { } };   // (Suspend game) the view before the game's "is running" screen
             AddSettingsSupport(new AddSettingsSupportArgs { SourceName = "Kippix", SettingsRoot = "Theme" });
         }
 
@@ -136,6 +138,13 @@ namespace KippixHelper
         /// <summary>Everything a stopped game does (straight away, or once a launcher's game has closed too).</summary>
         private void FinishStopped(Game game, ulong elapsed)
         {
+            // (Suspend game) the seconds the game was held for aren't play time: off the session, and off Playnite's own
+            // total a moment later. Finalize is one-shot, so a stop held back for a launcher's hand-over isn't charged twice.
+            ulong pausedSec = 0;
+            try { if (game != null) pausedSec = KippixOverlay.GamePause.Finalize(game.Id); } catch (Exception ex) { logger.Warn("Kippix: paused time: " + ex.Message); }
+            if (pausedSec > elapsed) pausedSec = elapsed;   // (never more than the session lasted: the PC may have slept)
+            elapsed -= pausedSec;
+            try { if (game != null && pausedSec > 0) FixPlaytime(game.Id, pausedSec); } catch (Exception ex) { logger.Warn("Kippix: paused time: " + ex.Message); }
             try { Theme.RunningStopped(game); } catch (Exception ex) { logger.Error(ex, "Kippix: running list (game stopped)"); }
             try { Theme.GameRunningChanged(false); } catch (Exception ex) { logger.Error(ex, "Kippix: game stopped"); }
             try { Overlay.OnGameStopped(game); } catch (Exception ex) { logger.Error(ex, "Kippix: overlay (game stopped)"); }
@@ -143,6 +152,27 @@ namespace KippixHelper
             try { Theme.TimeLimitGameStopped(game); } catch (Exception ex) { logger.Error(ex, "Kippix: time limit (game stopped)"); }
             try { Theme.GameSessionEnded(game, elapsed); } catch (Exception ex) { logger.Error(ex, "Kippix: session card"); }
             try { Theme.GameStoppedForSaves(game); } catch (Exception ex) { logger.Error(ex, "Kippix: save backup"); }
+        }
+
+        /// <summary>
+        /// (Suspend game) Playnite adds the whole session's wall-clock to the game's play time when it stops; the
+        /// seconds it was held for are taken off a moment after, once Playnite's own write has landed.
+        /// </summary>
+        private void FixPlaytime(Guid id, ulong pausedSec)
+        {
+            new Thread(() =>
+            {
+                try
+                {
+                    Thread.Sleep(2500);
+                    var g = PlayniteApi.Database.Games.Get(id);
+                    if (g == null) return;
+                    if (g.Playtime > pausedSec) g.Playtime -= pausedSec; else g.Playtime = 0;
+                    PlayniteApi.Database.Games.Update(g);
+                    logger.Info("Kippix: play time: " + (pausedSec / 60) + " min that " + g.Name + " was held for, taken off");
+                }
+                catch (Exception ex) { logger.Warn("Kippix: play time: " + ex.Message); }
+            }) { IsBackground = true }.Start();
         }
     }
 }

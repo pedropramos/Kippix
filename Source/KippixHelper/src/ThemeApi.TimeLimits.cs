@@ -246,6 +246,9 @@ namespace KippixHelper
                 var now = DateTime.Now;
                 double sec = (now - limitTickAt).TotalSeconds;
                 limitTickAt = now;
+                // (Suspend game) the game being counted is held: that isn't play, so it isn't counted (another game still
+                // going, or this one once it carries on, counts as usual)
+                if (limitGameId != Guid.Empty && KippixOverlay.GamePause.IsPaused(limitGameId)) sec = 0;
                 if (sec < 0 || sec > 180) sec = 0;   // the PC slept or the clock changed: that isn't play
                 if (now.Date != now.AddSeconds(-sec).Date) sec = now.TimeOfDay.TotalSeconds;   // past midnight: only today's part counts today
                 LimitRollDay(p, now);
@@ -346,6 +349,8 @@ namespace KippixHelper
             int own = Process.GetCurrentProcess().Id;
             KippixShared.SafeWork.Queue(_ =>
             {
+                // (Suspend game) a held game can't answer a close request: it carries on first
+                try { KippixOverlay.GamePause.Unpause(gameId); } catch (Exception) { }
                 int asked = 0;
                 try
                 {

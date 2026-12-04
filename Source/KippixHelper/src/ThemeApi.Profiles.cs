@@ -804,7 +804,11 @@ namespace KippixHelper
                     try { Registry.SetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "AutoLoginUser", p.SteamAccount, RegistryValueKind.String); } catch (Exception) { }
                     return false;
                 }
-                if (AnyRunning || SteamGameRunning())
+                // (Suspend game) a game that's only held doesn't stand in the way: restarting Steam can't touch it
+                // (a held Steam game is caught below - Steam still knows it's going)
+                bool anyGoing = false;
+                try { anyGoing = KippixHelper.Running.Snapshot().Any(x => !KippixOverlay.GamePause.IsPaused(x.Id)); } catch (Exception) { }
+                if (anyGoing || SteamGameRunning())
                 {
                     OnUi(() => { try { ShowNotice(Loc("LOC_KX_SteamSwitch", "STEAM"), p.SteamPersona ?? p.SteamAccount, Loc("LOC_KX_SwitchGameRunning", "A game is running: Steam can't switch accounts until it's closed"), "", null); } catch (Exception) { } });
                     return true;
