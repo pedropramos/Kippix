@@ -41,6 +41,7 @@ namespace KippixOverlay
         internal Game RunningGame;
         internal DateTime GameStartedAt = DateTime.Now;
         internal IntPtr GameWindow = IntPtr.Zero;
+        private volatile uint[] gameTargetPids = new uint[0];
         internal ControllerPoller Poller;
         internal SystemStats Stats = new SystemStats();
         internal List<AchievementInfo> CurrentAchievements;
@@ -143,7 +144,7 @@ namespace KippixOverlay
             {
                 if (powerMenu != null) return;
                 // (0.99.51) the game's window, from what's in front now, if the overlay hasn't found it yet (Close game needs it)
-                try { IntPtr fg = Native.GetForegroundWindow(); if (GameWindow == IntPtr.Zero && IsGameWindowCandidate(fg)) GameWindow = fg; } catch (Exception) { }
+                try { RefreshGameWindow(true); } catch (Exception) { }
                 var w = new PowerMenuWindow(this, GameWindow);
                 powerMenu = w;
                 w.Closed += (s, e) => { if (ReferenceEquals(powerMenu, w)) powerMenu = null; };
@@ -158,8 +159,9 @@ namespace KippixOverlay
         {
             try
             {
-                uint pid = Native.GetProcessId(GameWindow);
-                if (pid != 0 && pid != ownPid && !DiscordHelper.IsDiscordPid(pid)) Native.CloseGracefully(pid, 8000, null);   // (0.99.56: asked first, forced after 8 s)
+                var target = ResolveCurrentTarget();
+                List<uint> pids = target != null ? SafeTargetPids(target.Pids) : new List<uint>();
+                if (pids.Count > 0) Native.CloseGracefully(pids, 8000, null);   // (0.99.56: asked first, forced after 8 s)
                 else logger.Info("Kippix overlay: power menu: the game's window wasn't found (Windows closes it as it shuts down)");
                 RunLater(() => OnUi(BringPlayniteForward), 1500);
             }
@@ -237,6 +239,7 @@ namespace KippixOverlay
             GameStartedAt = DateTime.Now;
             lock (achievementSummaries) achievementSummaries.Clear();
             GameWindow = IntPtr.Zero;
+            gameTargetPids = new uint[0];
             installDirCache = null;
 
             // Fetch achievement guides in the background the first time a game is played.
@@ -257,6 +260,7 @@ namespace KippixOverlay
             if (RunningGame != null && stopped != null && RunningGame.Id != stopped.Id) return;
             RunningGame = null;
             GameWindow = IntPtr.Zero;
+            gameTargetPids = new uint[0];
             GameFreeze.Unfreeze();   // (1.0.4)
             CloseCompose();
             if (overlay != null) overlay.CloseOverlay(null);
@@ -272,6 +276,7 @@ namespace KippixOverlay
                     RunningGame = other;
                     GameStartedAt = still.Started;
                     GameWindow = still.Window;
+                    gameTargetPids = new uint[0];
                     installDirCache = null;
                     logger.Info("Kippix: running: the overlay carries on with " + other.Name);
                 }
@@ -323,8 +328,7 @@ namespace KippixOverlay
             }
 
             if (RunningGame == null) return;
-            IntPtr fg = Native.GetForegroundWindow();
-            if (IsGameWindowCandidate(fg)) GameWindow = fg;
+            RefreshGameWindow(false);
         }
 
         // ================= Controller battery warning =================
@@ -464,15 +468,88 @@ namespace KippixOverlay
             catch (Exception) { return false; }
         }
 
-        private bool IsGameWindowCandidate(IntPtr hwnd)
+        private KippixHelper.RunningEntry CurrentRunningEntry()
         {
-            if (hwnd == IntPtr.Zero) return false;
-            uint pid = Native.GetProcessId(hwnd);
-            if (pid == 0 || pid == ownPid) return false;
-            if (DiscordHelper.IsDiscordPid(pid)) return false;
-            if (Audio.IsExeNamed(pid, "explorer.exe")) return false;
-            if (UnderInstallDir(pid)) return true;
-            return GameWindow == IntPtr.Zero || !Native.IsWindow(GameWindow);
+            if (RunningGame == null) return null;
+            try
+            {
+                var e = KippixHelper.Running.Get(RunningGame.Id);
+                if (e == null && KippixHelper.Running.Count == 1) e = KippixHelper.Running.Newest();
+                return e;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>The game's window from the shared Running resolver (the game a launcher started, not the launcher).</summary>
+        private IntPtr RefreshGameWindow(bool allowFallback)
+        {
+            return RefreshGameWindow(allowFallback, Native.GetForegroundWindow());
+        }
+
+        private IntPtr RefreshGameWindow(bool allowFallback, IntPtr foreground)
+        {
+            if (RunningGame != null)
+            {
+                var entry = CurrentRunningEntry();
+                if (entry != null)
+                {
+                    IntPtr h = KippixHelper.Running.ResolveWindow(entry, foreground);
+                    if (h != IntPtr.Zero)
+                    {
+                        if (h != GameWindow) GameWindow = h;
+                        var target = KippixHelper.Running.TargetOf(entry, h);
+                        gameTargetPids = target.Pids != null ? target.Pids.ToArray() : new uint[0];
+                        return GameWindow;
+                    }
+                    if (GameWindow != IntPtr.Zero && !Native.IsWindow(GameWindow)) GameWindow = IntPtr.Zero;
+                    return GameWindow;
+                }
+            }
+            if (allowFallback && foreground != IntPtr.Zero)
+            {
+                uint pid = Native.GetProcessId(foreground);
+                if (pid != 0 && pid != ownPid && !DiscordHelper.IsDiscordPid(pid) && !Audio.IsExeNamed(pid, "explorer.exe"))
+                {
+                    if (GameWindow == IntPtr.Zero || !Native.IsWindow(GameWindow) || UnderInstallDir(pid))
+                        GameWindow = foreground;
+                }
+            }
+            return GameWindow;
+        }
+
+        private KippixHelper.RunningTarget ResolveCurrentTarget()
+        {
+            var entry = CurrentRunningEntry();
+            IntPtr fg = Native.GetForegroundWindow();
+            IntPtr h = IntPtr.Zero;
+            if (entry != null)
+            {
+                h = KippixHelper.Running.ResolveWindow(entry, fg);
+                if (h != IntPtr.Zero) GameWindow = h;
+            }
+            if (h == IntPtr.Zero && GameWindow != IntPtr.Zero && Native.IsWindow(GameWindow)) h = GameWindow;
+            if (h == IntPtr.Zero) return null;
+
+            var target = KippixHelper.Running.TargetOf(entry, h);
+            if (target != null && target.Pids != null && target.Pids.Count > 0)
+            {
+                gameTargetPids = target.Pids.ToArray();
+                logger.Info("Kippix overlay: target: window 0x" + h.ToInt64().ToString("X") + " (process " + target.WindowPid + ", root " + target.RootPid + " " + (target.Exe ?? "?")
+                    + (target.LauncherFallback ? ", launcher fallback" : "") + ", processes " + string.Join(",", target.Pids.Select(p => p.ToString()).ToArray()) + ")");
+            }
+            return target;
+        }
+
+        private List<uint> SafeTargetPids(IEnumerable<uint> pids)
+        {
+            var safe = new List<uint>();
+            if (pids == null) return safe;
+            foreach (uint pid in pids)
+            {
+                if (pid == 0 || pid == ownPid || DiscordHelper.IsDiscordPid(pid) || Audio.IsExeNamed(pid, "explorer.exe")) continue;
+                if (!safe.Contains(pid)) safe.Add(pid);
+            }
+            return safe;
         }
 
         private string installDirCache;
@@ -494,6 +571,8 @@ namespace KippixOverlay
         internal bool IsGamePid(uint pid)
         {
             if (pid == 0 || RunningGame == null) return false;
+            uint[] pids = gameTargetPids;
+            if (pids != null) for (int i = 0; i < pids.Length; i++) if (pids[i] == pid) return true;
             if (pid == Native.GetProcessId(GameWindow)) return true;
             return UnderInstallDir(pid);
         }
@@ -694,9 +773,7 @@ namespace KippixOverlay
                 if (Poller != null) Poller.OverlayHotkey = Config.OverlayHotkey ?? "";
                 Discord.Configure(Config.DiscordClientId, Config.DiscordClientSecret);
 
-                IntPtr fg = Native.GetForegroundWindow();
-                if (IsGameWindowCandidate(fg) || (GameWindow == IntPtr.Zero && Native.GetProcessId(fg) != ownPid && !DiscordHelper.IsDiscordPid(Native.GetProcessId(fg))))
-                    GameWindow = fg;
+                RefreshGameWindow(true);
 
                 // (0.99.56) the screen first (it's the moment you pressed), then the rest; the game's data from a minute ago is
                 // used again, and Discord's state is the tracker's (looking for its process took a moment every open)
@@ -714,6 +791,7 @@ namespace KippixOverlay
                 // away, and exactly what was on screen), instead of closing the overlay and catching the game a moment later
                 // (0.99.56: taken first, above)
 
+                KippixHelper.RunningTarget freezeTarget = !LetsGameRun && Config.FreezeGame > 0 ? ResolveCurrentTarget() : null;
                 var w = new OverlayWindow(this, tab);
                 tWin = sw.ElapsedMilliseconds;
                 overlay = w;
@@ -730,7 +808,7 @@ namespace KippixOverlay
                 // a moment after it has the focus, so the game has seen it go
                 if (!LetsGameRun && Config.FreezeGame > 0)
                 {
-                    IntPtr gw = GameWindow;
+                    var target = freezeTarget;
                     Game g = RunningGame;
                     int mode = Config.FreezeGame;
                     var ft = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -738,9 +816,10 @@ namespace KippixOverlay
                     {
                         ft.Stop();
                         if (!ReferenceEquals(overlay, w) || !w.IsOpen) return;
-                        uint gpid = gw != IntPtr.Zero ? Native.GetProcessId(gw) : 0;
-                        if (gpid == 0 || DiscordHelper.IsDiscordPid(gpid)) return;
-                        GameFreeze.Freeze(mode, g, gpid, ownPid, why);
+                        if (target == null || target.Pids == null || target.Pids.Count == 0) return;
+                        var pids = SafeTargetPids(target.Pids);
+                        if (pids.Count == 0) return;
+                        GameFreeze.Freeze(mode, g, pids, target.RootPid, ownPid, why);
                     };
                     ft.Start();
                 }
@@ -929,7 +1008,7 @@ namespace KippixOverlay
             if (DateTime.Now > lastCaptureUntil || string.IsNullOrEmpty(lastCaptureFile) || !File.Exists(lastCaptureFile)) return false;
             lastCaptureUntil = DateTime.MinValue;
             try { ToastWindow.CloseCurrent(); } catch (Exception) { }
-            try { IntPtr fg = Native.GetForegroundWindow(); if (GameWindow == IntPtr.Zero && IsGameWindowCandidate(fg)) GameWindow = fg; } catch (Exception) { }
+            try { RefreshGameWindow(true); } catch (Exception) { }
             logger.Info("Kippix overlay: capture preview (Guide during its notification): " + lastCaptureFile);
             var w = new CapturePreviewWindow(this, lastCaptureFile, lastCaptureVideo, lastCaptureGame ?? RunningGame, GameWindow);
             capturePreview = w;
@@ -1261,16 +1340,17 @@ namespace KippixOverlay
                 RunLater(() => OnUi(BringPlayniteForward), 800);
                 return true;
             }
-            uint pid = Native.GetProcessId(GameWindow);
+            var target = ResolveCurrentTarget();
+            List<uint> pids = target != null ? SafeTargetPids(target.Pids) : new List<uint>();
             string name = GameName;
             CloseOverlayThen(null);
-            if (pid == 0 || pid == ownPid || DiscordHelper.IsDiscordPid(pid))
+            if (pids.Count == 0)
             {
                 Toast("Couldn't close the game", "Its window wasn't found. Try quitting from inside the game.");
                 return false;
             }
             // (0.99.56) asked to close first (it saves its settings on the way out), forced only after 8 s
-            Native.CloseGracefully(pid, 8000, gentle => logger.Info("Kippix overlay: Close game: " + name + (gentle ? " closed itself" : " didn't close in 8 s: forced")));
+            Native.CloseGracefully(pids, 8000, gentle => logger.Info("Kippix overlay: Close game: " + name + (gentle ? " closed itself" : " didn't close in 8 s: forced")));
             Toast("Closing " + name, "");
             if (pendingSwitch == Guid.Empty)
                 RunLater(() => OnUi(BringPlayniteForward), 1500);
