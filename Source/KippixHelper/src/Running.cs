@@ -28,6 +28,17 @@ namespace KippixHelper
         internal string LastFound = "";       // (what the window finder last logged: said once, not every second)
     }
 
+    /// <summary>What the overlay acts on: the game's window and the game process subtree (not the launcher that started it).</summary>
+    internal sealed class RunningTarget
+    {
+        public IntPtr Window = IntPtr.Zero;
+        public uint WindowPid;
+        public uint RootPid;
+        public bool LauncherFallback;
+        public string Exe = "";
+        public List<uint> Pids = new List<uint>();
+    }
+
     /// <summary>
     /// (issue #11) Everything running now, one entry per game: Playnite can run several at once, Kippix used to know about one.
     /// Fed from OnGameStarted and from the stop path (HelperPlugin.cs); thread-safe. Also finds a running game's window: the
@@ -120,19 +131,143 @@ namespace KippixHelper
         // The window finder
         // =====================================================================
 
-        /// <summary>The game's window: the remembered one if it's still there, else found again. Zero when there isn't one.</summary>
+        /// <summary>The game's window: the foreground one if it belongs to the game, else the best game window found. Zero when there isn't one.</summary>
         public static IntPtr FindWindow(RunningEntry e)
+        {
+            return ResolveWindow(e, GetForegroundWindow());
+        }
+
+        /// <summary>
+        /// The game's window, for the launcher case: the window in front when it belongs to the game (preferring a game
+        /// process that started under the launcher over the launcher itself), else the best visible game window, preferring
+        /// one covering its monitor. Remembers the choice on the entry.
+        /// </summary>
+        public static IntPtr ResolveWindow(RunningEntry e, IntPtr foreground)
         {
             if (e == null) return IntPtr.Zero;
             try
             {
+                HashSet<uint> tree = TreeOf(e);
+                IntPtr best = IntPtr.Zero;
+                int bestScore = int.MinValue;
+                int order = 0;
+                EnumWindows((h, l) =>
+                {
+                    try
+                    {
+                        if (!IsAppWindow(h)) return true;
+                        uint pid;
+                        GetWindowThreadProcessId(h, out pid);
+                        if (pid == 0 || pid == ownPid) return true;
+                        if (!Belongs(e, pid, tree)) return true;
+                        int score = ScoreWindow(e, h, pid, tree, foreground, order++);
+                        if (score > bestScore) { bestScore = score; best = h; }
+                    }
+                    catch (Exception) { }
+                    return true;
+                }, IntPtr.Zero);
+                if (best != IntPtr.Zero)
+                {
+                    string how = best == foreground ? "in front" : (e.Window == best ? "still there" : "found");
+                    Remember(e, best, how);
+                    return best;
+                }
                 if (StillThere(e)) return e.Window;
-                var found = WindowsOf(e, true);
-                IntPtr h = found.Count > 0 ? found[0] : IntPtr.Zero;
-                Remember(e, h, h != IntPtr.Zero ? "found" : null);
-                return h;
+                return IntPtr.Zero;
             }
-            catch (Exception ex) { logger.Warn("Kippix: running: window finder: " + ex.Message); return IntPtr.Zero; }
+            catch (Exception ex) { logger.Warn("Kippix: running: window resolver: " + ex.Message); return IntPtr.Zero; }
+        }
+
+        private static int ScoreWindow(RunningEntry e, IntPtr h, uint pid, HashSet<uint> tree, IntPtr foreground, int order)
+        {
+            int score = 0;
+            bool root = e.StartedPid != 0 && pid == e.StartedPid;
+            bool inTree = tree != null && tree.Contains(pid);
+            bool adopted = e.AdoptedPid != 0 && pid == e.AdoptedPid;
+            bool inDir = UnderDir(e, pid);
+            if (root) score += 10;                 // the launcher: only a fallback while the game has no window yet
+            else if (inTree) score += 100;         // started by the launcher (the game, or one of its own processes)
+            if (adopted && !root) score += 40;
+            if (inDir) score += root ? 5 : 60;
+            if (h == foreground) score += 30;
+            if (CoversMonitor(h)) score += 20;
+            if (h == e.Window && pid == e.WindowPid) score += 5;
+            score += Math.Max(0, 10 - order);      // front-most wins a tie
+            return score;
+        }
+
+        /// <summary>
+        /// The game process subtree for a window: the highest process under the launcher that owns or leads to the window
+        /// (never the launcher itself, unless the game never produced its own process). For a library-launched game without a
+        /// started program this is the window owner and everything it started.
+        /// </summary>
+        public static RunningTarget TargetOf(RunningEntry e, IntPtr window)
+        {
+            var target = new RunningTarget { Window = window };
+            if (window == IntPtr.Zero) return target;
+            try
+            {
+                uint pid;
+                GetWindowThreadProcessId(window, out pid);
+                target.WindowPid = pid;
+                if (pid == 0 || pid == ownPid) return target;
+                Dictionary<uint, uint> parents = ProcessParents();
+                HashSet<uint> tree = e != null ? TreeOf(e) : null;
+                uint root = pid;
+                if (tree != null && tree.Contains(pid))
+                {
+                    int guard = 0;
+                    while (guard++ < 256)
+                    {
+                        uint parent;
+                        if (!parents.TryGetValue(root, out parent)) break;
+                        if (parent == 0 || parent == ownPid) break;
+                        if (e.StartedPid != 0 && parent == e.StartedPid) break;
+                        if (!tree.Contains(parent)) break;
+                        root = parent;
+                    }
+                }
+                target.RootPid = root;
+                target.LauncherFallback = e != null && e.StartedPid != 0 && root == e.StartedPid;
+                long since = e != null && e.StartedPid != 0 && root == e.StartedPid && e.StartedPidCreated != 0 ? e.StartedPidCreated : CreatedAt(root);
+                var pids = new List<uint>();
+                pids.Add(root);
+                if (pid != root) pids.Add(pid);
+                AddDescendants(root, parents, since, pids);
+                target.Pids = pids;
+                target.Exe = ExeName(root);
+            }
+            catch (Exception ex) { logger.Warn("Kippix: running: target resolver: " + ex.Message); }
+            if (target.Pids.Count == 0 && target.WindowPid != 0 && target.WindowPid != ownPid) target.Pids.Add(target.WindowPid);
+            return target;
+        }
+
+        private static void AddDescendants(uint root, Dictionary<uint, uint> parents, long since, List<uint> pids)
+        {
+            if (parents == null || parents.Count == 0) return;
+            var children = new Dictionary<uint, List<uint>>();
+            foreach (var kv in parents)
+            {
+                List<uint> l;
+                if (!children.TryGetValue(kv.Value, out l)) { l = new List<uint>(); children[kv.Value] = l; }
+                l.Add(kv.Key);
+            }
+            var todo = new Queue<uint>();
+            todo.Enqueue(root);
+            int guard = 0;
+            while (todo.Count > 0 && guard++ < 4000)
+            {
+                List<uint> kids;
+                if (!children.TryGetValue(todo.Dequeue(), out kids)) continue;
+                foreach (uint k in kids)
+                {
+                    if (k == 0 || k == ownPid || pids.Contains(k)) continue;
+                    long c = CreatedAt(k);
+                    if (since != 0 && c != 0 && c < since) continue;
+                    pids.Add(k);
+                    todo.Enqueue(k);
+                }
+            }
         }
 
         /// <summary>The remembered window is still a window, still showing and still the same program's.</summary>
@@ -223,12 +358,14 @@ namespace KippixHelper
             if (pid == 0 || pid == ownPid) return false;
             if (e.AdoptedPid != 0 && pid == e.AdoptedPid) return true;
             if (tree != null && tree.Contains(pid)) return true;
-            if (e.InstallDir.Length > 0)
-            {
-                string path = Native.GetProcessPath(pid);
-                if (path != null && path.StartsWith(e.InstallDir, StringComparison.OrdinalIgnoreCase)) return true;
-            }
-            return false;
+            return UnderDir(e, pid);
+        }
+
+        private static bool UnderDir(RunningEntry e, uint pid)
+        {
+            if (e == null || e.InstallDir.Length == 0) return false;
+            string path = Native.GetProcessPath(pid);
+            return path != null && path.StartsWith(e.InstallDir, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>The program Playnite started and everything it started in turn (it may have closed already: a launcher handing over). Null when Playnite didn't say which program.</summary>
@@ -276,7 +413,8 @@ namespace KippixHelper
         // Learning from the window in front
         // =====================================================================
 
-        private static readonly string[] NeverAdopted = { "explorer", "playnite", "steam", "steamwebhelper", "discord", "textinputhost", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "lockapp", "gamebar", "taskmgr", "nvcontainer", "nvidia" };
+        private static readonly string[] NeverAdopted = { "explorer", "playnite", "steam", "steamwebhelper", "discord", "textinputhost", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "lockapp", "gamebar", "taskmgr", "nvcontainer", "nvidia",
+            "epicgameslauncher", "epicwebhelper", "eadesktop", "eabackgroundservice", "origin", "galaxyclient", "upc", "ubisoftconnect", "battle.net", "battlenet", "blizzard", "riotclient", "riotclientux", "rockstar", "rockstargameslauncher", "socialclub", "bethesdastudio", "pdxlauncher", "2klauncher", "goggalaxy", "gog" };
 
         /// <summary>
         /// Once a second while anything runs (off the UI thread): the window in front, when it's one of a running game's, is
@@ -303,7 +441,7 @@ namespace KippixHelper
                 for (int i = all.Count - 1; i >= 0; i--)
                 {
                     if (!Belongs(all[i], pid, TreeOf(all[i]))) continue;
-                    Remember(all[i], fg, "in front");
+                    ResolveWindow(all[i], fg);
                     return;
                 }
                 // nobody's: the newest game still without a window takes it, if the program is newer than the game
@@ -344,6 +482,25 @@ namespace KippixHelper
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder text, int max);
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int index);
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out WinRect rect);
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMon, ref MonInfo info);
+
+        [StructLayout(LayoutKind.Sequential)] private struct WinRect { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] private struct MonInfo { public int Size; public WinRect Monitor, Work; public uint Flags; }
+
+        private static bool CoversMonitor(IntPtr h)
+        {
+            try
+            {
+                WinRect r;
+                if (!GetWindowRect(h, out r)) return false;
+                var mi = new MonInfo { Size = Marshal.SizeOf(typeof(MonInfo)) };
+                if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return false;
+                return r.Left <= mi.Monitor.Left && r.Top <= mi.Monitor.Top && r.Right >= mi.Monitor.Right && r.Bottom >= mi.Monitor.Bottom;
+            }
+            catch (Exception) { return false; }
+        }
 
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")] private static extern bool Process32First(IntPtr snap, ref PROCESSENTRY32 pe);

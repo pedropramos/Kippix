@@ -280,34 +280,78 @@ namespace KippixOverlay
 
         public static void CloseGracefully(uint pid, int waitMs, Action<bool> done)
         {
-            GameFreeze.UnfreezeIf(pid);   // (1.0.4) a frozen game can't answer "close"
+            CloseGracefully(new[] { pid }, waitMs, done);
+        }
+
+        /// <summary>
+        /// Closes a game split over several processes (its process tree, not the launcher that started it): every visible window
+        /// they own is asked to close (WM_CLOSE), so the game can save what it saves on the way out; only the processes still
+        /// running after <paramref name="waitMs"/> are force closed (taskkill /T /F). Runs off the calling thread; <paramref name="done"/>
+        /// gets true when they all closed by themselves.
+        /// </summary>
+        public static void CloseGracefully(IEnumerable<uint> pids, int waitMs, Action<bool> done)
+        {
+            var list = new List<uint>();
+            if (pids != null)
+                foreach (uint p in pids) if (p != 0 && !list.Contains(p)) list.Add(p);
+            if (list.Count == 0)
+            {
+                if (done != null) try { done(true); } catch (Exception) { }
+                return;
+            }
+            GameFreeze.UnfreezeIfAny(list);   // (1.0.4) a frozen game can't answer "close"
             new System.Threading.Thread(() =>
             {
                 bool gentle = false;
                 try
                 {
+                    var set = new HashSet<uint>(list);
                     int asked = 0;
                     EnumWindows((h, l) =>
                     {
-                        uint wp;
-                        GetWindowThreadProcessId(h, out wp);
-                        if (wp == pid && IsWindowVisible(h) && PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero)) asked++;   // WM_CLOSE
-                        return true;
-                    }, IntPtr.Zero);
-                    if (asked > 0)
-                    {
                         try
                         {
-                            using (var p = Process.GetProcessById((int)pid))
-                                gentle = p.WaitForExit(waitMs);
+                            uint wp;
+                            GetWindowThreadProcessId(h, out wp);
+                            if (set.Contains(wp) && IsWindowVisible(h) && PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero)) asked++;   // WM_CLOSE
                         }
-                        catch (ArgumentException) { gentle = true; }   // (already gone)
+                        catch (Exception) { }
+                        return true;
+                    }, IntPtr.Zero);
+                    var sw = Stopwatch.StartNew();
+                    while (sw.ElapsedMilliseconds < waitMs && !AllExited(list)) Thread.Sleep(100);
+                    gentle = AllExited(list);
+                    if (!gentle)
+                    {
+                        var remaining = new List<uint>();
+                        foreach (uint p in list) if (ProcessAlive(p)) remaining.Add(p);
+                        if (remaining.Count > 0)
+                        {
+                            var args = new StringBuilder();
+                            foreach (uint p in remaining) args.Append("/PID ").Append(p).Append(' ');
+                            args.Append("/T /F");
+                            RunHidden("taskkill", args.ToString());
+                        }
                     }
                 }
                 catch (Exception) { }
-                if (!gentle) RunHidden("taskkill", "/PID " + pid + " /T /F");
                 if (done != null) try { done(gentle); } catch (Exception) { }
             }) { IsBackground = true }.Start();
+        }
+
+        private static bool ProcessAlive(uint pid)
+        {
+            try
+            {
+                using (var p = Process.GetProcessById((int)pid)) return !p.HasExited;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static bool AllExited(List<uint> pids)
+        {
+            foreach (uint p in pids) if (ProcessAlive(p)) return false;
+            return true;
         }
 
         public static void RunHidden(string exe, string args)

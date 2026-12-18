@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -11,21 +12,21 @@ namespace KippixOverlay
     /// <summary>
     /// (1.0.4, issue: Bencey17) "Freeze the game while the overlay is open". The controller is read by the overlay and the game
     /// at the same time (Windows can't hand it to one of them), and emulators (Eden, Ryujinx, Dolphin…) keep reading it when
-    /// they aren't in front, so moving around the overlay played the game too. With this on, the game's process is paused
-    /// (Windows' own suspend, the same as Resource Monitor's "Suspend process") while the overlay is open, and carries on the
-    /// moment it closes.
+    /// they aren't in front, so moving around the overlay played the game too. With this on, the game's process (Windows' own
+    /// suspend, the same as Resource Monitor's "Suspend process" - and for a game split over several processes, the game's
+    /// process tree, never the launcher that started it) is paused while the overlay is open, and carries on the moment it closes.
     ///  - Off / Emulators only (the default) / All games. Never a game the overlay lets keep running (Let it keep running, or
     ///    Automatic for an online game), so online games aren't frozen into a disconnect.
     ///  - Always let go: the overlay closing (however it closes), the game being closed from the overlay, the game stopping,
-    ///    Playnite closing. The game's process id is written down while it's frozen, so if Playnite is ended mid-way the next
-    ///    start lets it go.
+    ///    Playnite closing. The game's process ids are written down while they're frozen, so if Playnite is ended mid-way the
+    ///    next start lets them go.
     /// </summary>
     internal static class GameFreeze
     {
         private static readonly ILogger logger = LogManager.GetLogger();
         private static readonly object gate = new object();
-        private static uint frozenPid;
-        private static string frozenName;
+        private static HashSet<uint> frozenPids = new HashSet<uint>();
+        private static string frozenNames = "";
         private static string notePath;
 
         public static readonly string[] ModeNames = { "Off", "Emulators only", "All games" };
@@ -49,23 +50,25 @@ namespace KippixOverlay
         [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
         private const uint PROCESS_SUSPEND_RESUME = 0x0800;
 
-        public static bool IsFrozen { get { lock (gate) return frozenPid != 0; } }
+        public static bool IsFrozen { get { lock (gate) return frozenPids.Count > 0; } }
 
-        /// <summary>Where the frozen game's id is written down (the overlay's data folder). Lets go of one left from last time.</summary>
+        /// <summary>Where the frozen game's ids are written down (the overlay's data folder). Lets go of any left from last time.</summary>
         public static void Init(string dataDir)
         {
             try
             {
                 notePath = Path.Combine(dataDir, "frozen-game.txt");
                 if (!File.Exists(notePath)) return;
-                uint pid;
                 string text = File.ReadAllText(notePath).Trim();
                 File.Delete(notePath);
-                if (uint.TryParse(text, out pid) && pid != 0)
+                var pids = new List<uint>();
+                foreach (string part in text.Split(new[] { ',', ';', ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
-                    Resume(pid);
-                    logger.Info("Kippix overlay: a game left frozen when Playnite closed (process " + pid + ") carries on");
+                    uint pid;
+                    if (uint.TryParse(part, out pid) && pid != 0 && !pids.Contains(pid)) pids.Add(pid);
                 }
+                foreach (uint pid in pids) Resume(pid);
+                if (pids.Count > 0) logger.Info("Kippix overlay: a game left frozen when Playnite closed (" + string.Join(", ", pids.Select(p => p.ToString()).ToArray()) + ") carries on");
             }
             catch (Exception ex) { logger.Warn("Kippix overlay: frozen game note: " + ex.Message); }
         }
@@ -91,60 +94,110 @@ namespace KippixOverlay
             catch (Exception) { return null; }
         }
 
-        /// <summary>Freezes the game's process (the overlay has just opened and has the focus). Nothing when the setting says not to.</summary>
+        private static bool AllowedProcess(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            string l = name.ToLowerInvariant();
+            return l != "explorer" && l != "playnite.fullscreenapp" && l != "playnite.desktopapp" && l != "discord" && l != "steam" && l != "steamwebhelper";
+        }
+
+        /// <summary>Freezes one process (the old entry point: kept for callers that only have one pid).</summary>
         public static void Freeze(int mode, Game game, uint pid, uint ownPid, string why)
         {
-            if (mode <= 0 || pid == 0 || pid == ownPid) return;
-            try
+            Freeze(mode, game, new[] { pid }, pid, ownPid, why);
+        }
+
+        /// <summary>Freezes the game's process tree (the overlay has just opened and has the focus). Nothing when the setting says not to.</summary>
+        public static void Freeze(int mode, Game game, IEnumerable<uint> pids, uint primaryPid, uint ownPid, string why)
+        {
+            if (mode <= 0 || pids == null) return;
+            var wanted = new List<uint>();
+            foreach (uint pid in pids)
             {
-                string name = ProcessName(pid);
-                if (string.IsNullOrEmpty(name)) return;
-                string l = name.ToLowerInvariant();
-                if (l == "explorer" || l == "playnite.fullscreenapp" || l == "playnite.desktopapp" || l == "discord" || l == "steam" || l == "steamwebhelper") return;
-                if (mode == 1 && !IsEmulator(game, pid)) { logger.Info("Kippix overlay: not frozen (" + name + " isn't an emulator; Freeze the game: Emulators only)"); return; }
-                lock (gate)
+                if (pid == 0 || pid == ownPid || wanted.Contains(pid)) continue;
+                if (!AllowedProcess(ProcessName(pid))) continue;
+                wanted.Add(pid);
+            }
+            if (wanted.Count == 0) return;
+            if (primaryPid == 0 || !wanted.Contains(primaryPid)) primaryPid = wanted[0];
+            if (mode == 1 && !IsEmulator(game, primaryPid))
+            {
+                logger.Info("Kippix overlay: not frozen (" + (ProcessName(primaryPid) ?? "?") + " isn't an emulator; Freeze the game: Emulators only)");
+                return;
+            }
+
+            var done = new List<uint>();
+            var names = new List<string>();
+            lock (gate)
+            {
+                if (frozenPids.Count != 0) return;
+                foreach (uint pid in wanted)
                 {
-                    if (frozenPid != 0) return;
+                    string name = ProcessName(pid);
+                    if (string.IsNullOrEmpty(name)) continue;
                     IntPtr h = OpenProcess(PROCESS_SUSPEND_RESUME, false, pid);
-                    if (h == IntPtr.Zero) { logger.Info("Kippix overlay: couldn't freeze " + name + " (it runs as administrator?)"); return; }
+                    if (h == IntPtr.Zero)
+                    {
+                        logger.Info("Kippix overlay: couldn't freeze " + name + " (it runs as administrator?)");
+                        continue;
+                    }
                     try
                     {
                         int r = NtSuspendProcess(h);
-                        if (r != 0) { logger.Info("Kippix overlay: couldn't freeze " + name + " (" + r + ")"); return; }
+                        if (r != 0)
+                        {
+                            logger.Info("Kippix overlay: couldn't freeze " + name + " (" + r + ")");
+                            continue;
+                        }
                     }
                     finally { CloseHandle(h); }
-                    frozenPid = pid;
-                    frozenName = name;
+                    done.Add(pid);
+                    names.Add(name + " (" + pid + ")");
                 }
-                try { if (notePath != null) File.WriteAllText(notePath, pid.ToString()); } catch (Exception) { }
-                logger.Info("Kippix overlay: " + name + " frozen while the overlay is open (" + why + ")");
+                if (done.Count == 0) return;
+                frozenPids = new HashSet<uint>(done);
+                frozenNames = string.Join(", ", names.ToArray());
             }
-            catch (Exception ex) { logger.Warn("Kippix overlay: freeze: " + ex.Message); }
+            try { if (notePath != null) File.WriteAllText(notePath, string.Join(",", done.Select(p => p.ToString()).ToArray())); } catch (Exception) { }
+            logger.Info("Kippix overlay: " + frozenNames + " frozen while the overlay is open (" + why + ")");
         }
 
         /// <summary>The frozen game carries on (safe to call any time, as often as you like).</summary>
         public static void Unfreeze()
         {
-            uint pid;
-            string name;
+            uint[] pids;
+            string names;
             lock (gate)
             {
-                pid = frozenPid;
-                name = frozenName;
-                frozenPid = 0;
-                frozenName = null;
+                if (frozenPids.Count == 0) return;
+                pids = frozenPids.ToArray();
+                names = frozenNames;
+                frozenPids.Clear();
+                frozenNames = "";
             }
-            if (pid == 0) return;
-            Resume(pid);
+            foreach (uint pid in pids) Resume(pid);
             try { if (notePath != null && File.Exists(notePath)) File.Delete(notePath); } catch (Exception) { }
-            logger.Info("Kippix overlay: " + name + " carries on");
+            logger.Info("Kippix overlay: " + names + " carries on");
         }
 
         /// <summary>Before something is done to a game's process (closing it): let it go first if it's the frozen one.</summary>
         public static void UnfreezeIf(uint pid)
         {
-            lock (gate) { if (frozenPid == 0 || frozenPid != pid) return; }
-            Unfreeze();
+            bool hit;
+            lock (gate) hit = frozenPids.Contains(pid);
+            if (hit) Unfreeze();
+        }
+
+        /// <summary>Like UnfreezeIf, for any of the processes the action is about to touch.</summary>
+        public static void UnfreezeIfAny(IEnumerable<uint> pids)
+        {
+            if (pids == null) return;
+            bool hit = false;
+            lock (gate)
+            {
+                foreach (uint pid in pids) if (frozenPids.Contains(pid)) { hit = true; break; }
+            }
+            if (hit) Unfreeze();
         }
 
         private static void Resume(uint pid)
