@@ -14,16 +14,16 @@ screenshots and clips, sound, Discord, PC stats and power options, all with the 
 
 | How | |
 |---|---|
-| **Guide / Xbox / PS button** | Tap it while a game is running |
+| **Guide / Xbox / PS button** | Double-press it while a game is running |
 | **View + Menu** together | (Create + Options on PlayStation) |
 | **Keyboard** | **Ctrl + Shift + O** |
 | **Steam Controller / Steam Deck** | The Steam button (Steam may open its own overlay as well; you can also map any button to Ctrl + Shift + O in Steam Input) |
 
 Close it the same way, with **Resume game**, or with **B** on the first page.
 
-Which buttons open it is your choice (Guide, View + Menu, or either; either is the default). **Holding** the Guide button
-for about 1.5 seconds opens a small menu to power off or hibernate instead (it closes the game first); you can switch this
-off.
+Which buttons open it is your choice (Guide, View + Menu, or either; either is the default). Opening with the Guide button
+takes a quick double press so a single tap doesn't get in the way. **Holding** the Guide button for about 1.5 seconds opens
+a small menu to power off or hibernate instead (it closes the game first); you can switch this off.
 
 Works with Xbox and other XInput controllers (including anything Steam Input or DS4Windows presents as one), DualSense,
 DualSense Edge and DualShock 4 (USB and Bluetooth), and the Steam Controller and Steam Deck.
@@ -100,7 +100,7 @@ recorder's "save" hotkey and then finds the new clip. Choose the recorder in the
 - **Xbox Game Bar** ("Record what happened"). Background recording must be on in Windows' capture settings.
 - **Your own hotkey**, or **Off** (the button is then hidden).
 
-When the "Screenshot saved" or "Clip saved" notice appears, press **Guide** to open it straight away:
+When the "Screenshot saved" or "Clip saved" notice appears, double-press **Guide** to open it straight away:
 
 - **Photos**: crop (16:9, 21:9, 4:3, square, tall; saved as a copy), delete (to the Recycle Bin), done.
 - **Clips**: back / forward 10 seconds, play / pause, save the current frame as a photo, delete, done.
@@ -120,7 +120,7 @@ Achievements come from **SuccessStory** or **Playnite Achievements**, or for Ste
 
 **Achievement pop-ups** appear in the game when you unlock something (needs Playnite Achievements). There are 7 designs
 (Classic, Glass, Rarity edge, Pill, Banner, Spotlight, Kippix), 6 positions, 3–12 seconds on screen, progress updates and
-your own unlock sound. Press **Guide** while one is showing to open that achievement. *Show a test pop-up* and *Show all
+your own unlock sound. Double-press **Guide** while one is showing to open that achievement. *Show a test pop-up* and *Show all
 designs* in the overlay's settings let you try them.
 
 ---
@@ -189,7 +189,7 @@ Kippix (takes effect the next time Playnite starts).
 - **HDR or Bluetooth doesn't switch**: HDR needs a display (and cable) that supports it, and some games only notice the
   change after a restart. Bluetooth headphones need to be paired with Windows first and switched on.
 - **The overlay doesn't open**: it only opens while a game started from Playnite is running (or a full-screen program
-  other than Playnite is in front). Check which buttons are set to open it, or try **Ctrl+Shift+O**. If Steam's overlay
+  other than Playnite is in front). Double-press the Guide button, check which buttons are set to open it, or try **Ctrl+Shift+O**. If Steam's overlay
   opens instead, that's Steam's own setting for the Guide button.
 - **The game minimises, flashes black or drops out of full screen**: set *When the overlay opens* to **Let it keep
   running**.

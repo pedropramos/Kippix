@@ -571,8 +571,11 @@ namespace KippixOverlay
 
     internal class ControllerPoller
     {
-        /// <summary>(newly pressed, currently held). Raised on the polling thread whenever anything changes.</summary>
+        /// <summary>(newly pressed, currently held). Raised on the polling thread whenever controller input changes.</summary>
         public Action<ushort, ushort> Changed;
+
+        /// <summary>The overlay's keyboard shortcut was pressed (on the polling thread).</summary>
+        public Action HotkeyPressed;
 
         /// <summary>When true the left stick moves the mouse and the right stick scrolls.</summary>
         public volatile bool MouseMode;
@@ -879,7 +882,11 @@ namespace KippixOverlay
                 // the overlay's keyboard shortcut: a press of the Home button (the moment it goes down)
                 bool hkDown = false;
                 try { hkDown = HotkeyDown(); } catch (Exception) { }
-                if (hkDown && !hotkeyWasDown) held |= Btn.Guide;
+                if (hkDown && !hotkeyWasDown)
+                {
+                    var hk = HotkeyPressed;
+                    if (hk != null) { try { hk(); } catch (Exception) { } }
+                }
                 hotkeyWasDown = hkDown;
 
                 ushort pressed = (ushort)(held & ~prev);

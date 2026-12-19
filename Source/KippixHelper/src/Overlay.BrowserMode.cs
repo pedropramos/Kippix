@@ -16,6 +16,7 @@ namespace KippixOverlay
         internal IntPtr browserHwnd = IntPtr.Zero;
         private bool browserMode;        // a streaming window is being driven (or waits in the background)
         private bool browserActive;      // ... and it's in front right now, with nothing of ours over it
+        private readonly DoublePressDetector browserGuideTaps = new DoublePressDetector(Btn.Guide);
         private BrowserHintBar browserHints;
         private System.Threading.Timer browserWatch;
 
@@ -43,6 +44,7 @@ namespace KippixOverlay
             SetBrowserActive(false);
             browserMode = false;
             browserHwnd = IntPtr.Zero;
+            browserGuideTaps.Reset();
             if (browserWatch != null) { browserWatch.Dispose(); browserWatch = null; }
             if (browserHints != null) { try { browserHints.Close(); } catch (Exception) { } browserHints = null; }
             HideKeyboard(false);
@@ -104,12 +106,15 @@ namespace KippixOverlay
         {
             if (!BrowserModeOn) return false;
             if (overlay != null && (overlay.IsOpen || overlay.IsClosing)) return false;
-            if ((pressed & Btn.Guide) != 0)
+            if (browserGuideTaps.Pending && browserGuideTaps.IsReleased(released))
             {
-                // the overlay over it (Close closes just this window)
-                SetBrowserActive(false);
-                GameWindow = browserHwnd;
-                OpenOverlay(0);
+                browserGuideTaps.Release(released, DateTime.UtcNow);
+                return true;
+            }
+            if (browserGuideTaps.IsPressed(pressed))
+            {
+                // the overlay over it (Close closes just this window): double press the Guide button, or one press of the shortcut
+                if (browserGuideTaps.Press(pressed, DateTime.UtcNow)) OpenBrowserOverlay();
                 return true;
             }
             if (keyboard != null) { keyboard.HandlePress(pressed); return true; }
@@ -129,6 +134,14 @@ namespace KippixOverlay
             if ((pressed & Btn.Left) != 0) Native.TapKey(0x25);
             if ((pressed & Btn.Right) != 0) Native.TapKey(0x27);
             return true;
+        }
+
+        private void OpenBrowserOverlay()
+        {
+            browserGuideTaps.Reset();
+            SetBrowserActive(false);
+            GameWindow = browserHwnd;
+            OpenOverlay(0);
         }
     }
 }
