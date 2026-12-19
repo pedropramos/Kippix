@@ -258,7 +258,7 @@ namespace KippixHelper
         {
             var o = s.Overlay;
             var page = SettingsUi.Page("In-game overlay",
-                "Press the Guide button in a game (started from Playnite) and a panel slides in: achievements and guides, Discord, audio, screenshots, stats and more.");
+                "Double-press the Guide button in a game (started from Playnite) and a panel slides in: achievements and guides, Discord, audio, screenshots, stats and more.");
             if (s.Plugin.OldOverlayInstalled) page.Add(OldOverlayNotice());
 
             var parts = new List<UIElement>();

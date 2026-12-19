@@ -118,13 +118,13 @@ namespace KippixOverlay
                     guideHoldTimer.Stop();
                     try
                     {
-                        bool pending = guideOpenPending;
-                        guideOpenPending = false;
-                        if ((lastHeld & Btn.Guide) == 0 || RunningGame == null || powerMenu != null || !Config.HoldGuidePower)
+                        bool pending = guideTaps.Pending;
+                        if (!guideTaps.IsHeld(lastHeld) || RunningGame == null || powerMenu != null || !Config.HoldGuidePower)
                         {
-                            if (pending && powerMenu == null) OpenOverlay(0);   // (the let-go was missed: it was a press)
+                            if (pending && powerMenu == null && guideTaps.ReleasePending(DateTime.UtcNow)) OpenOverlay(0);
                             return;
                         }
+                        guideTaps.Reset();
                         ShowPowerMenu();
                     }
                     catch (Exception ex) { LogError(ex, "Power menu failed"); }
@@ -206,6 +206,10 @@ namespace KippixOverlay
                 DateTime at = DateTime.UtcNow;
                 if (dispatcher != null) dispatcher.BeginInvoke(new Action(() => HandleChanged(pressed, held, at)));
             };
+            Poller.HotkeyPressed = () =>
+            {
+                if (dispatcher != null) dispatcher.BeginInvoke(new Action(HandleOverlayHotkey));
+            };
             Poller.Start();
 
             tracker = new System.Threading.Timer(_ => TrackerTick(), null, 1000, 1000);
@@ -261,6 +265,7 @@ namespace KippixOverlay
             RunningGame = null;
             GameWindow = IntPtr.Zero;
             gameTargetPids = new uint[0];
+            ResetGuideTap();
             GameFreeze.Unfreeze();   // (1.0.4)
             CloseCompose();
             if (overlay != null) overlay.CloseOverlay(null);
@@ -622,7 +627,7 @@ namespace KippixOverlay
 
         private bool IsTrigger(ushort pressed, ushort held)
         {
-            bool guide = (pressed & Btn.Guide) != 0;
+            bool guide = guideTaps.IsPressed(pressed);
             const ushort combo = Btn.Back | Btn.Start;
             bool comboPressed = (pressed & combo) != 0 && (held & combo) == combo;
             int mode = Config.TriggerMode;
@@ -656,16 +661,15 @@ namespace KippixOverlay
             // (0.99.49) the power menu takes every button while it's up
             if (powerMenu != null) { powerMenu.HandlePress(pressed); return; }
             if (capturePreview != null) { capturePreview.HandlePad(pressed, held); return; }   // (0.99.54)
-            // (0.99.50) Guide in a game: a press (let go within 1.5 s) opens the overlay, a hold the power menu (nothing opens first)
-            if (guideOpenPending && (released & Btn.Guide) != 0)
+            // (0.99.50) Guide in a game: a tap (let go within 1.5 s) arms the double press, a hold the power menu (nothing opens first)
+            if (guideTaps.Pending && guideTaps.IsReleased(released))
             {
-                guideOpenPending = false;
                 guideUpAt = DateTime.UtcNow;
                 if (guideHoldTimer != null) guideHoldTimer.Stop();
-                OpenOverlay(0);
+                if (guideTaps.Release(released, guideUpAt)) OpenOverlay(0);
                 return;
             }
-            if (guideOpenPending) return;   // (waiting to see which: nothing else meanwhile)
+            if (guideTaps.Pending) return;   // (waiting to see which: nothing else meanwhile)
 
             if ((pressed & Btn.Mic) != 0 && Config.MicButtonMutesDiscord && DiscordRunning)
             {
@@ -705,28 +709,65 @@ namespace KippixOverlay
 
             if (pressed == 0) return;
             if (!IsTrigger(pressed, held)) return;
-            if (Config.OnlyInFullscreen && PlayniteApi.ApplicationInfo.Mode != ApplicationMode.Fullscreen) return;
-            if (RunningGame == null)
+            if (!CanOpenOverlayNow()) return;
+            if (guideTaps.IsPressed(pressed) && Config.TriggerMode != 1)
             {
-                // Playnite can lose track of a game (started twice, or through a launcher that exits): a full-screen window
-                // in front that isn't Playnite's still counts as the game
-                IntPtr fg = Native.GetForegroundWindow();
-                if (!LooksLikeGameWindow(fg)) { logger.Info("Kippix overlay: not opened (no game running, nothing full screen in front)"); return; }
-                logger.Info("Kippix overlay: opening over a full-screen window (Playnite doesn't see a game running)");
-            }
-            if ((pressed & Btn.Guide) != 0 && Config.TriggerMode != 1 && RunningGame != null && Config.HoldGuidePower)
-            {
-                // (0.99.50) wait for the let-go: a press opens the overlay, a hold the power menu
-                guideOpenPending = true;
-                guideDownAt = DateTime.UtcNow;
-                StartGuideHold();
+                DateTime now = DateTime.UtcNow;
+                guideTaps.Press(pressed, now);
+                guideDownAt = now;
+                if (RunningGame != null && Config.HoldGuidePower) StartGuideHold();
                 return;
             }
             OpenOverlay(0);
         }
-        private bool guideOpenPending;
+
+        private readonly DoublePressDetector guideTaps = new DoublePressDetector(Btn.Guide);
         private DateTime overlayReadyAt = DateTime.MinValue;
         private DateTime guideDownAt = DateTime.MinValue, guideUpAt = DateTime.MinValue;
+
+        /// <summary>Checks the fullscreen setting and that a game (or full-screen window) is in front before opening the overlay.</summary>
+        private bool CanOpenOverlayNow()
+        {
+            if (Config.OnlyInFullscreen && PlayniteApi.ApplicationInfo.Mode != ApplicationMode.Fullscreen) return false;
+            if (RunningGame != null) return true;
+            // Playnite can lose track of a game (started twice, or through a launcher that exits): a full-screen window
+            // in front that isn't Playnite's still counts as the game
+            IntPtr fg = Native.GetForegroundWindow();
+            if (!LooksLikeGameWindow(fg)) { logger.Info("Kippix overlay: not opened (no game running, nothing full screen in front)"); return false; }
+            logger.Info("Kippix overlay: opening over a full-screen window (Playnite doesn't see a game running)");
+            return true;
+        }
+
+        /// <summary>The keyboard shortcut: one press opens or closes the overlay, unlike the Guide button's double press.</summary>
+        private void HandleOverlayHotkey()
+        {
+            try
+            {
+                if (guideTaps.Pending) return;
+                if (powerMenu != null) { powerMenu.HandlePress(Btn.Guide); return; }
+                if (capturePreview != null) { capturePreview.HandlePad(Btn.Guide, Btn.Guide); return; }
+                if (compose != null) { CloseCompose(); return; }
+                if (discordMode) { ExitDiscordMode(true); return; }
+                if (BrowserModeOn && (overlay == null || (!overlay.IsOpen && !overlay.IsClosing))) { OpenBrowserOverlay(); return; }
+                if (overlay != null && overlay.IsOpen)
+                {
+                    if (DateTime.UtcNow < overlayReadyAt) return;
+                    Resume();
+                    return;
+                }
+                if (overlay != null && overlay.IsClosing) return;
+                if (Config.TriggerMode == 1 || !CanOpenOverlayNow()) return;
+                OpenOverlay(0);
+            }
+            catch (Exception ex) { LogError(ex, "Overlay hotkey failed"); }
+        }
+
+        /// <summary>Forgets a half-finished Guide double press (and stops its hold timer).</summary>
+        private void ResetGuideTap()
+        {
+            guideTaps.Reset();
+            if (guideHoldTimer != null) guideHoldTimer.Stop();
+        }
 
         // ================= Overlay =================
 
@@ -755,6 +796,7 @@ namespace KippixOverlay
 
         internal void OpenOverlay(int tab)
         {
+            ResetGuideTap();
             try { if (tab == 0 && OpenCapturePreviewIfDue()) return; } catch (Exception ex) { LogError(ex, "Capture preview failed"); capturePreview = null; }
             if (overlay != null)
             {
@@ -967,7 +1009,7 @@ namespace KippixOverlay
             lastCaptureGame = g;
             lastCaptureUntil = DateTime.Now.AddSeconds(CaptureToastSeconds + 0.4);
             bool ps = Poller != null && Poller.Kind == PadKind.PlayStation;
-            string hint = (ps ? "PS" : "Guide") + " button: see it, crop " + (isVideo ? "or save a frame" : "it") + ", or delete it";
+            string hint = (ps ? "Double-press PS" : "Double-press Guide") + " button: see it, crop " + (isVideo ? "or save a frame" : "it") + ", or delete it";
             // (0.99.55) a small picture of it on the left: read off the screen's thread first (a photo at a small size; a clip's
             // from Windows' thumbnail), then the notification; with nothing in a moment, it shows without one
             KippixHelper.ShellMedia.Run(() =>

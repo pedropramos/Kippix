@@ -113,7 +113,7 @@ Kippix is made for a controller, but a keyboard, a mouse and a touch screen all 
 | **Hold A** on something | Pick it up to move it (Free move) |
 | **X / Y** | Shown on screen where they do something (for example the game's options) |
 | **LB / RB** | Switch tabs and pages |
-| **Guide / Home / PS** | Out of a game: back to the home screen and the Guide quick bar. In a game: the [in-game overlay](OVERLAY.md) |
+| **Guide / Home / PS** | Out of a game: back to the home screen and the Guide quick bar. In a game: double-press for the [in-game overlay](OVERLAY.md) |
 | Back / View | Playnite's own menu |
 
 The hints along the bottom of the screen always show what each button does where you are. Button icons can be Xbox,

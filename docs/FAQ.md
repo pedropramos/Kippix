@@ -171,8 +171,8 @@ and touch works throughout. Kippix adapts to screen shapes other than 16:9, such
 ## The overlay
 
 ### How do I open the overlay?
-In a game started from Playnite, press the **Guide / Xbox / PS** button, **View + Menu** together, or **Ctrl+Shift+O**. See
-[In-game overlay](OVERLAY.md).
+In a game started from Playnite, double-press the **Guide / Xbox / PS** button, press **View + Menu** together, or press
+**Ctrl+Shift+O**. See [In-game overlay](OVERLAY.md).
 
 ### The overlay opens and my game minimises or goes black.
 In the overlay's settings set *When the overlay opens* to **Let it keep running**.

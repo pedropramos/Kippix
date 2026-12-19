@@ -24,7 +24,7 @@ namespace KippixHelper
     ///  2 Your browser, in a window (as it was before 1.0.4).
     /// Full screen: your default browser (Edge, Chrome, Brave, Vivaldi, Opera, Firefox and its kin; Edge when the default
     /// isn't one of those) opens the site in a window of its own (Chromium's --app: no tabs or address bar), with your
-    /// usual profile so you stay signed in, and F11 makes it fill the screen. The Guide button opens the overlay over it
+    /// usual profile so you stay signed in, and F11 makes it fill the screen. Double-pressing the Guide button opens the overlay over it
     /// (Close game closes just that window), and when the window goes Playnite comes back to the front.
     /// </summary>
     public partial class ThemeApi
@@ -46,10 +46,10 @@ namespace KippixHelper
             {
                 switch (settings.StreamOpenIn == 2 ? 2 : 1)
                 {
-                    case 1: return Loc("LOC_KX_MediaHelpFull", "Every service opens full screen in your browser, like a TV app. The controller drives the browser; Guide brings up the overlay to close it.");
+                    case 1: return Loc("LOC_KX_MediaHelpFull", "Every service opens full screen in your browser, like a TV app. The controller drives the browser; double-press Guide for the overlay to close it.");
                     case 2: return Loc("LOC_KX_MediaHelpWindow", "Every service opens its website in your browser, in a normal window.");
                 }
-                return Loc("LOC_KX_MediaHelpAuto", "Each service opens its Windows app when it's installed, otherwise full screen in your browser. The controller drives the browser; Guide brings up the overlay to close it.");
+                return Loc("LOC_KX_MediaHelpAuto", "Each service opens its Windows app when it's installed, otherwise full screen in your browser. The controller drives the browser; double-press Guide for the overlay to close it.");
             }
         }
 

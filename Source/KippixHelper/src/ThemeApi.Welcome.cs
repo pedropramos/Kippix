@@ -1539,7 +1539,7 @@ namespace KippixHelper
             Tips(Loc("LOC_KX_TourGoodToKnow", "GOOD TO KNOW"),
                  "KX_IconController", Loc("LOC_KX_TourTipPad1", "Press everything"), Loc("LOC_KX_TourTipPad1Text", "Each button lights up as you press it, so you can see they all work."),
                  "KX_IconSliders", Loc("LOC_KX_TourTipPad2", "Steam Controller"), Loc("LOC_KX_TourTipPad2Text", "Steam's extra keyboard copies of each press are taken out for you."),
-                 "KX_IconMenu", Loc("LOC_KX_TourTipPad3", "In a game"), Loc("LOC_KX_TourTipPad3Text", "The Guide button opens Kippix's overlay: achievements, guides, screenshots and more."));
+                 "KX_IconMenu", Loc("LOC_KX_TourTipPad3", "In a game"), Loc("LOC_KX_TourTipPad3Text", "Double-press the Guide button for Kippix's overlay: achievements, guides, screenshots and more."));
             WelcomeTitle = Loc("LOC_KX_TourPad", "Controller check");
             WelcomeText = Loc("LOC_KX_TourPadText", "Press every button: each lights up (the ones you've tried keep an outline). Here A and B are being tested too: Menu (Start) carries on, B twice goes back.");
             TourHint = Loc("LOC_KX_TourPadHint", "Menu  Next      B twice  Back");
