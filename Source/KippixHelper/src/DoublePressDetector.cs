@@ -20,8 +20,8 @@ namespace KippixOverlay
 
         public DoublePressDetector(ushort button, int windowMs = DefaultWindowMs)
         {
-            if (button == 0) throw new ArgumentException("A button mask is required.", nameof(button));
-            if (windowMs <= 0) throw new ArgumentOutOfRangeException(nameof(windowMs));
+            if (button == 0) throw new ArgumentException("A button mask is required.", "button");
+            if (windowMs <= 0) throw new ArgumentOutOfRangeException("windowMs");
             this.button = button;
             this.windowMs = windowMs;
         }
